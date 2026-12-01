@@ -1,0 +1,13 @@
+# One map per look on the fixture art pack (ROBO-302, ROBO-259): each loads all 24 map pieces from its look folder, so a
+# piece missing from a look or a theme id aliased to the wrong folder fails here. Runs with run_autotest.py --art-pack.
+# Theme ids: GrimSiege sand (Wasteland), DM-RebelBunker lava (Foundry), RuinDome snow (Winter Coming), Rig modern (Scrap Deck).
+expect-scene menu
+host GrimSiege
+expect-console Map look wasteland: 24 of 24 map pieces
+expect-scene game
+host DM-RebelBunker
+expect-console Map look foundry: 24 of 24 map pieces
+host RuinDome
+expect-console Map look winter-coming: 24 of 24 map pieces
+host Rig
+expect-console Map look scrap-deck: 24 of 24 map pieces

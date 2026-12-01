@@ -20,6 +20,7 @@
 #include "Map.h"
 #include "MapThemes.h"
 #include "Game.h"
+#include "Console.h"
 #include "SpawnOverlay.h"
 #include "AssetRegistry.h"
 
@@ -356,13 +357,17 @@ namespace
 void Map::loadMapPieces(const char* lookFolder)
 {
 	deleteMapPieces();
+	int loaded = 0;
 	for (int i = 0; i < bv2::PIECE_COUNT; ++i)
 	{
 		char* path = bv2::assetPath(bv2::themeTextureId(lookFolder, bv2::MAP_PIECES[i]).c_str());
 		// a pack without the piece (older packs, the base pack) leaves 0 quietly: the old floor and walls draw
 		if (readable(path))
 			tex_piece[i] = dktCreateTextureFromFile(path, DKT_FILTER_BILINEAR);
+		loaded += tex_piece[i] != 0;
 	}
+	// one line per map load; the art-pack autotest waits for it per look (tests/autotest/art-pack-looks.txt, ROBO-302)
+	console->add(CString("Map look %s: %d of %d map pieces", lookFolder, loaded, (int)bv2::PIECE_COUNT));
 }
 
 void Map::deleteMapPieces()
