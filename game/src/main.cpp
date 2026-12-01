@@ -29,6 +29,7 @@
 #include "Paths.h"
 #include "AssetRegistry.h"
 #include "FramePacing.h"
+#include "MenuKey.h"
 #include "DataDirPicker.h"
 #include "ArtDownloader.h"
 #ifndef CONSOLE
@@ -567,6 +568,7 @@ int main(int argc, char* argv[])
 	bv2::artDownloadStart(argc, argv); // ROBO-260: the art pack downloads in the background
 	dksvarInit(&stringInterface);
 	std::string configPath = bv2::loadConfigLayers(argc, (const char* const*)argv);
+	gameVar.k_menuAccess = bv2::menuKeyOrEscape(gameVar.k_menuAccess); // ROBO-304
 	roboviolence2ApplyNetlogFromEnv();
 	FetchDBInfos();
 	dksvarSaveConfig((char*)configPath.c_str()); // On cre8 le config file aussi
