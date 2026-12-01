@@ -19,6 +19,7 @@
 #include "dkw.h"
 #include "dikeys.h"
 #include "FontCodes.h"
+#include "dkwi_latch.h"
 
 #include <SDL3/SDL.h>
 
@@ -44,6 +45,8 @@ namespace
 
 	DkwMouseState g_mouse;
 	unsigned char g_keys[256];
+	unsigned char g_keysPressed[256]; // ROBO-303: down since the last read
+	unsigned char g_buttonsPressed[8];
 
 	void setError(const char * msg)
 	{
@@ -269,6 +272,7 @@ namespace
 			g_hasFocus = false;
 			applyMouseCapture();
 			memset(g_keys, 0, sizeof(g_keys));
+			memset(g_keysPressed, 0, sizeof(g_keysPressed));
 			break;
 
 		case SDL_EVENT_MOUSE_MOTION:
@@ -290,6 +294,7 @@ namespace
 			case SDL_BUTTON_X1: g_mouse.rgbButtons[3] = v; break;
 			case SDL_BUTTON_X2: g_mouse.rgbButtons[4] = v; break;
 			}
+			dkwLatchPresses(g_mouse.rgbButtons, g_buttonsPressed, 8);
 			break;
 		}
 
@@ -304,6 +309,7 @@ namespace
 			bool down = (e.type == SDL_EVENT_KEY_DOWN);
 			if (dik)
 				g_keys[dik] = down ? 0x80 : 0;
+			dkwLatchPresses(&g_keys[dik], &g_keysPressed[dik], 1);
 			// Control characters arrive as text on Windows (WM_CHAR); SDL reports them as keys.
 			if (down && g_mainLoop)
 			{
@@ -398,6 +404,8 @@ int dkwInit(int width, int height, int colorDepth, char* mTitle, CMainLoopInterf
 	g_pixelH = height;
 	g_title = mTitle ? mTitle : "";
 	memset(g_keys, 0, sizeof(g_keys));
+	memset(g_keysPressed, 0, sizeof(g_keysPressed));
+	memset(g_buttonsPressed, 0, sizeof(g_buttonsPressed));
 	memset(&g_mouse, 0, sizeof(g_mouse));
 
 	SDL_SetHint(SDL_HINT_APP_ID, "org.roboviolence.bv2"); // Wayland app id, matches the .desktop file
@@ -528,7 +536,8 @@ void dkwGetMouseState(DkwMouseState * aMouseState)
 	if (!aMouseState)
 		return;
 	*aMouseState = g_mouse;
-	// Movement and wheel are deltas since the last read; buttons are levels.
+	// Movement and wheel are deltas since the last read; buttons are levels that keep a press until read (ROBO-303).
+	dkwReadLatched(g_mouse.rgbButtons, g_buttonsPressed, aMouseState->rgbButtons, 8);
 	g_mouse.lX = 0;
 	g_mouse.lY = 0;
 	g_mouse.lZ = 0;
@@ -537,7 +546,7 @@ void dkwGetMouseState(DkwMouseState * aMouseState)
 void dkwGetKeysState(unsigned char * aState, int aSize)
 {
 	if (aState && aSize > 0 && aSize <= (int)sizeof(g_keys))
-		memcpy(aState, g_keys, aSize);
+		dkwReadLatched(g_keys, g_keysPressed, aState, aSize);
 }
 
 void dkwShutDown()

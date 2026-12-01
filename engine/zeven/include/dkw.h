@@ -87,7 +87,7 @@ void dkwAllowScreenSaver(bool allowed);
 /// Shows a modal error box (replaces MessageBox).
 void			dkwShowMessage(const char* title, const char* text);
 
-/// Accumulated mouse movement since the last call, wheel in 120 per notch (the convention the game was written for), buttons 0x80 when down.
+/// Accumulated mouse movement since the last call, wheel in 120 per notch (the convention the game was written for), buttons 0x80 when down or pressed since the last call (ROBO-303).
 struct DkwMouseState
 {
 	int lX;
@@ -97,7 +97,7 @@ struct DkwMouseState
 };
 void			dkwGetMouseState(DkwMouseState * aMouseState);
 
-/// Key state indexed by DIK_* (dikeys.h): 0x80 when down. aSize is at most 256.
+/// Key state indexed by DIK_* (dikeys.h): 0x80 when down, or pressed since the last call (ROBO-303). aSize is at most 256.
 void			dkwGetKeysState(unsigned char * aState, int aSize);
 
 #endif
