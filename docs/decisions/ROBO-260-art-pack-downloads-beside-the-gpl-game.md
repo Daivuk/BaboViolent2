@@ -21,6 +21,6 @@
 ## Consequences
 - The pin changes with each art release (an art drop PR); the first is `rv2-art-1` (4 map looks, HUD textures, sky, splash). The archive is built reproducibly by the art repo's `tools/build-release.sh`. A build with an empty pin behaves as before this ADR.
 - The public repo and the source tarball never contain the art. How packages bundle it with the licence files is decided in the packaging PR (`packaging/`, HIGH tier).
-- After a pin bump the splash also waits (up to 60 s, Esc skips) while the new version downloads, since only the pinned version stacks; at 8.5 MB this is seconds. Showing an older pack while replacing its folder was rejected (files in use on Windows).
+- After a pin bump the splash also waits (up to 60 s, Esc skips) while the new version downloads, since only the pinned version stacks; packs grew from 8.5 MB (pack 1) to 41 MB (pack 14, map art), still seconds on broadband; a slow link can hit the 60 s cap, and the download then goes on in the background. Showing an older pack while replacing its folder was rejected (files in use on Windows).
 - The Options entry to turn the download off, the per-file version fallback and the real splash image follow in ROBO-266.
 - Rejected: a first-run button (owner chose automatic); restarting after the download (owner: no restart); per-file hashes compiled in (the archive hash covers every file and needs one line per release); unpacking before the hash check (a hostile archive could write outside the folder).

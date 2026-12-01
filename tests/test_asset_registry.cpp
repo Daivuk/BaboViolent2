@@ -3,6 +3,7 @@
 #include "AssetRegistry.h"
 #include "MapThemes.h"
 #include "MapLight.h"
+#include "MapProps.h"
 
 #include <cstdio>
 #include <cstring>
@@ -122,6 +123,13 @@ int main(int argc, char** argv)
 		const std::string id = bv2::themeTextureId(folder, bv2::light::GLOW_SPRITES);
 		if (!bv2::assetKnown(id.c_str()))
 			std::printf("FAIL: glow sprites %s are not in the manifest\n", id.c_str()), g_fail = 1;
+	}
+	// ROBO-296: the round B wall-top props of each look (rows with source missing)
+	for (const char* folder : bv2::LOOK_FOLDERS)
+	{
+		const std::string id = bv2::themeTextureId(folder, bv2::props::WALL_PROPS);
+		if (!bv2::assetKnown(id.c_str()))
+			std::printf("FAIL: wall props %s are not in the manifest\n", id.c_str()), g_fail = 1;
 	}
 	for (const char* id : bv2::light::EFFECT_TEXTURES)
 		if (!bv2::assetKnown(id))

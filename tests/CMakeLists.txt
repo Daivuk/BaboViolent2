@@ -331,6 +331,11 @@ target_include_directories(test_map_light PRIVATE ${CMAKE_SOURCE_DIR}/game/src)
 bv2_target_defaults(test_map_light)
 add_test(NAME map_light COMMAND test_map_light)
 
+add_executable(test_map_props test_map_props.cpp)
+target_include_directories(test_map_props PRIVATE ${CMAKE_SOURCE_DIR}/game/src)
+bv2_target_defaults(test_map_props)
+add_test(NAME map_props COMMAND test_map_props)
+
 # ROBO-258: skin names, bot faces, picker order and the team mask recolour
 add_executable(test_skins test_skins.cpp)
 target_include_directories(test_skins PRIVATE ${CMAKE_SOURCE_DIR}/game/src)

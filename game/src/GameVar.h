@@ -241,6 +241,7 @@ public:
 	bool r_particleSort;
 	bool r_terrainSplater;
 	bool r_mapLighting; // ROBO-295: baked map light, glows, embers and smoke
+	bool r_mapProps; // ROBO-296: props on wall tops
 	bool r_showCasing;
 	bool r_showGroundMark;
 	bool r_highDetailMenu;

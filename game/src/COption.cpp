@@ -215,6 +215,13 @@ COption::COption(CControl * in_parent, CControl * in_alignTo)
 		chk_mapLighting = new CControl(instance, CVector2i(10, 10), CVector2i(25, 25), "", this, "CHECK", label1, CONTROL_SNAP_RIGHT);
 		chk_mapLighting->check = gameVar.r_mapLighting;
 
+		//--- Map props (ROBO-296)
+		label1 = new CControl(instance, CVector2i(20, 10), CVector2i(200, 25), "Map props:", this, "LABEL", label1, CONTROL_SNAP_BOTTOM);
+		label1->textAlign = CONTROL_TEXTALIGN_MIDDLERIGHT;
+		label1->toolTips = "Pipes, cables, vents and scrap on top of the walls.\nThey never block shots or movement.";
+		chk_mapProps = new CControl(instance, CVector2i(10, 10), CVector2i(25, 25), "", this, "CHECK", label1, CONTROL_SNAP_RIGHT);
+		chk_mapProps->check = gameVar.r_mapProps;
+
 		//--- Player's shadow
 		label1 = new CControl(instance, CVector2i(20,10), CVector2i(200,25),"Player's shadow:", this, "LABEL", label1, CONTROL_SNAP_BOTTOM);
 		label1->textAlign = CONTROL_TEXTALIGN_MIDDLERIGHT;
@@ -725,6 +732,7 @@ void COption::Click(CControl * control)
 		gameVar.r_particleSort = chk_particleSorting->check;
 		gameVar.r_terrainSplater = chk_terrainSplater->check;
 		gameVar.r_mapLighting = chk_mapLighting->check;
+		gameVar.r_mapProps = chk_mapProps->check;
 		gameVar.r_showCasing = chk_showCasing->check;
 		gameVar.r_showGroundMark = chk_groundMark->check;
 		gameVar.r_reflection = chk_reflection->check;
@@ -843,6 +851,7 @@ void COption::Validate(CControl * control)
 		gameVar.r_particleSort = chk_particleSorting->check;
 		gameVar.r_terrainSplater = chk_terrainSplater->check;
 		gameVar.r_mapLighting = chk_mapLighting->check;
+		gameVar.r_mapProps = chk_mapProps->check;
 		gameVar.r_showCasing = chk_showCasing->check;
 		gameVar.r_showGroundMark = chk_groundMark->check;
 		gameVar.r_reflection = chk_reflection->check;

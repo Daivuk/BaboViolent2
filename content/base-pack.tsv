@@ -200,6 +200,10 @@ textures/themes/wasteland/glow_sprites	textures/themes/wasteland/glow_sprites.pn
 textures/themes/foundry/glow_sprites	textures/themes/foundry/glow_sprites.png	texture	PNG 1024×1024×24	Robo Violence 2 contributors		GPL-3.0-or-later	missing
 textures/themes/winter-coming/glow_sprites	textures/themes/winter-coming/glow_sprites.png	texture	PNG 1024×1024×24	Robo Violence 2 contributors		GPL-3.0-or-later	missing
 textures/themes/scrap-deck/glow_sprites	textures/themes/scrap-deck/glow_sprites.png	texture	PNG 1024×1024×24	Robo Violence 2 contributors		GPL-3.0-or-later	missing
+textures/themes/wasteland/wall_props	textures/themes/wasteland/wall_props.png	texture	PNG 1024×1024×32	Robo Violence 2 contributors		GPL-3.0-or-later	missing
+textures/themes/foundry/wall_props	textures/themes/foundry/wall_props.png	texture	PNG 1024×1024×32	Robo Violence 2 contributors		GPL-3.0-or-later	missing
+textures/themes/winter-coming/wall_props	textures/themes/winter-coming/wall_props.png	texture	PNG 1024×1024×32	Robo Violence 2 contributors		GPL-3.0-or-later	missing
+textures/themes/scrap-deck/wall_props	textures/themes/scrap-deck/wall_props.png	texture	PNG 1024×1024×32	Robo Violence 2 contributors		GPL-3.0-or-later	missing
 textures/effects/ember	textures/effects/ember.png	texture	PNG 128×128×24	Robo Violence 2 contributors		GPL-3.0-or-later	missing
 textures/effects/smoke_soft	textures/effects/smoke_soft.png	texture	PNG 128×128×32	Robo Violence 2 contributors		GPL-3.0-or-later	missing
 textures/effects/steam	textures/effects/steam.png	texture	PNG 128×128×32	Robo Violence 2 contributors		GPL-3.0-or-later	missing

@@ -19,7 +19,6 @@
 #ifndef MAP_H
 #define MAP_H
 
-
 #include "Zeven.h"
 #include <vector>
 #include "GameVar.h"
@@ -27,49 +26,50 @@
 #include "CAStar.h"
 
 #ifndef CONSOLE
-#include "CMeshBuilder.h"
-#include "CWeather.h"
+#	include "CMeshBuilder.h"
+#	include "CWeather.h"
 #	include "MapThemes.h"
 #	include "MapDecor.h"
 #	include "MapLight.h"
+#	include "MapProps.h"
 
 #	define SHADOW_DETAIL 32
 
 #	define THEME_START 0
 // Classic themes
-#define THEME_GRASS    (THEME_START +  0)
-#define THEME_SNOW     (THEME_START +  1)
-#define THEME_SAND     (THEME_START +  2)
-#define THEME_CITY     (THEME_START +  3)
-#define THEME_MODERN   (THEME_START +  4)
-#define THEME_LAVA     (THEME_START +  5)
-#define THEME_ANIMAL   (THEME_START +  6)
-#define THEME_ORANGE   (THEME_START +  7)
+#	define THEME_GRASS (THEME_START + 0)
+#	define THEME_SNOW (THEME_START + 1)
+#	define THEME_SAND (THEME_START + 2)
+#	define THEME_CITY (THEME_START + 3)
+#	define THEME_MODERN (THEME_START + 4)
+#	define THEME_LAVA (THEME_START + 5)
+#	define THEME_ANIMAL (THEME_START + 6)
+#	define THEME_ORANGE (THEME_START + 7)
 // Pacifist's themes (WOW!)
-#define THEME_CORE     (THEME_START +  8)
-#define THEME_FROZEN   (THEME_START +  9)
-#define THEME_GRAIN    (THEME_START + 10)
-#define THEME_MEDIEVAL (THEME_START + 11)
-#define THEME_METAL    (THEME_START + 12)
-#define THEME_RAINY    (THEME_START + 13)
-#define THEME_REAL     (THEME_START + 14)
-#define THEME_ROAD     (THEME_START + 15)
-#define THEME_ROCK     (THEME_START + 16)
-#define THEME_SAVANA   (THEME_START + 17)
-#define THEME_SOFT     (THEME_START + 18)
-#define THEME_STREET   (THEME_START + 19)
-#define THEME_TROPICAL (THEME_START + 20)
-#define THEME_WINTER   (THEME_START + 21)
-#define THEME_WOODEN   (THEME_START + 22)
+#	define THEME_CORE (THEME_START + 8)
+#	define THEME_FROZEN (THEME_START + 9)
+#	define THEME_GRAIN (THEME_START + 10)
+#	define THEME_MEDIEVAL (THEME_START + 11)
+#	define THEME_METAL (THEME_START + 12)
+#	define THEME_RAINY (THEME_START + 13)
+#	define THEME_REAL (THEME_START + 14)
+#	define THEME_ROAD (THEME_START + 15)
+#	define THEME_ROCK (THEME_START + 16)
+#	define THEME_SAVANA (THEME_START + 17)
+#	define THEME_SOFT (THEME_START + 18)
+#	define THEME_STREET (THEME_START + 19)
+#	define THEME_TROPICAL (THEME_START + 20)
+#	define THEME_WINTER (THEME_START + 21)
+#	define THEME_WOODEN (THEME_START + 22)
 // THEME_END must always be the same as the last theme number!
-#define THEME_END      THEME_WOODEN
+#	define THEME_END THEME_WOODEN
 
-#define WEATHER_NONE      0
-#define WEATHER_FOG       1
-#define WEATHER_SNOW      2
-#define WEATHER_RAIN      3
-#define WEATHER_SANDSTORM 4
-#define WEATHER_LAVA      5
+#	define WEATHER_NONE 0
+#	define WEATHER_FOG 1
+#	define WEATHER_SNOW 2
+#	define WEATHER_RAIN 3
+#	define WEATHER_SANDSTORM 4
+#	define WEATHER_LAVA 5
 #endif
 
 #define COLLISION_EPSILON 0.05f
@@ -80,9 +80,7 @@
 #define FLAG_BLUE 0
 #define FLAG_RED 1
 
-
 class Game;
-
 
 struct mapInfo
 {
@@ -122,12 +120,11 @@ struct map_cell
 	virtual ~map_cell()
 	{
 #ifndef CONSOLE
-		if (dl) glDeleteLists(dl, 1);
+		if (dl)
+			glDeleteLists(dl, 1);
 #endif
 	}
 };
-
-
 
 #define DUMMY_TYPE_FLAME 0
 struct SMapDummy
@@ -143,16 +140,15 @@ struct SMapDummy
 	}
 };
 
-
 class Map
 {
 public:
 	// Sa grosseur
 	CVector2i size;
 
-	CAStar * aStar;
+	CAStar* aStar;
 	// Ses cells
-	map_cell * cells;
+	map_cell* cells;
 #ifndef CONSOLE
 	// La position de la camera
 	CVector3f camPos;
@@ -198,6 +194,9 @@ public:
 	unsigned int tex_glow;
 	bool glowAtlas; // tex_glow is the look's 4 x 4 glow_sprites, not the game's single soft glow
 	unsigned int tex_effect[bv2::light::EFFECT_COUNT];
+	unsigned int tex_props; // ROBO-296: the look's wall_props atlas, 0 without it
+	std::vector<bv2::props::Prop> props;
+	bv2::props::CellFit propFit[bv2::props::PC_COUNT]; // run cells and end caps fitted to each other (fitRuns)
 	bv2::light::Lights lights;
 	std::vector<float> emitTimers; // one per glow, then one per emitter
 	float lightTime;
@@ -218,14 +217,14 @@ public:
 	//--- Son thème
 	int theme;
 	int weather;
-	CWeather * m_weather;
+	CWeather* m_weather;
 
 	// [NUV] Display Lists
 	bool listCreated[3];
 	unsigned int displayList[3];
 
 	// Spec Cam Controls
-	float		zoom;
+	float zoom;
 
 #endif
 	unsigned int dko_mapLM;
@@ -272,17 +271,17 @@ public:
 	// Les dummies
 	std::vector<SMapDummy> dummies;
 
-	Game * game;
+	Game* game;
 
 public:
 	// Constructeur
-	Map(CString mapFilename, Game * game, unsigned int font, bool editor=false, int sizeX=32, int sizeY=32);
+	Map(CString mapFilename, Game* game, unsigned int font, bool editor = false, int sizeX = 32, int sizeY = 32);
 
 	// Destructeur
 	virtual ~Map();
 
 	// Update
-	void update(float delay, Player * thisPlayer);
+	void update(float delay, Player* thisPlayer);
 
 	// render
 #ifndef CONSOLE
@@ -294,11 +293,11 @@ public:
 	void buildWalls();
 
 	// builds a wall block at the specified x,y coordinates with height h
-	void buildWallBlock(CMeshBuilder& builder,int x,int y,int h);
-	void buildWallTop(CMeshBuilder& builder,float* vert1, float* vert2, float* vert3, float* vert4, bool top, bool left, bool diag);
+	void buildWallBlock(CMeshBuilder& builder, int x, int y, int h);
+	void buildWallTop(CMeshBuilder& builder, float* vert1, float* vert2, float* vert3, float* vert4, bool top, bool left, bool diag);
 
 	//given 4 vertices, a brightness indicator, and the height of the wall side, builds the quad
-	void buildWallSide(CMeshBuilder& builder,float*,float*,float*,float*,float brightness,float h);
+	void buildWallSide(CMeshBuilder& builder, float*, float*, float*, float*, float brightness, float h);
 
 	// ROBO-292, ROBO-293: the floor and walls from the look's map pieces; false when the look lacks the pieces they
 	// need (a pack without them), and the old floor or walls are built instead
@@ -321,16 +320,20 @@ public:
 	void renderGlows();
 	void updateLights(float delay);
 
+	// ROBO-296: wall-top props (MapProps.h); placed with the map, drawn while r_mapProps is on and the look has them
+	void buildProps();
+	void renderProps();
+
 	void renderGround();
 	void renderShadow();
 	void renderWalls();
-	
+
 	void renderMisc();
 	void renderBombMark();
 	void renderFlag(int index);
 
 	// Pour seter la position de la cam
-	void setCameraPos(const CVector3f & pCamPos);
+	void setCameraPos(const CVector3f& pCamPos);
 #endif
 
 	//-- Dummies are visual only
@@ -338,11 +341,11 @@ public:
 	void updateDummies();
 
 	// Pour faire une collision sur un coordFrame
-	void performCollision(CoordFrame & lastCF, CoordFrame & coordFrame, float radius);
-	void collisionClip(CoordFrame & coordFrame, float radius);
+	void performCollision(CoordFrame& lastCF, CoordFrame& coordFrame, float radius);
+	void collisionClip(CoordFrame& coordFrame, float radius);
 
 	// Pour faire un ray tracing
-	bool rayTest(CVector3f & p1, CVector3f & p2, CVector3f & normal);
+	bool rayTest(CVector3f& p1, CVector3f& p2, CVector3f& normal);
 
 	// Pour générer la texture de la minimap
 #ifndef CONSOLE
@@ -352,90 +355,104 @@ public:
 	// Pour ajouter du dirt
 	inline void setTileDirt(int x, int y, float value)
 	{
-		if (x < 0) return;
-		if (y < 0) return;
-		if (x >= size[0]) return;
-		if (y >= size[1]) return;
+		if (x < 0)
+			return;
+		if (y < 0)
+			return;
+		if (x >= size[0])
+			return;
+		if (y >= size[1])
+			return;
 
-		cells[y*size[0]+x].splater[1] = value;
+		cells[y * size[0] + x].splater[1] = value;
 
 		// Ses voisins qui sharent ce vertex
 		if (x > 0)
 		{
-			cells[y*size[0]+x-1].splater[2] = cells[y*size[0]+x].splater[1];
+			cells[y * size[0] + x - 1].splater[2] = cells[y * size[0] + x].splater[1];
 			if (y > 0)
 			{
-				cells[(y-1)*size[0]+x-1].splater[3] = cells[y*size[0]+x].splater[1];
+				cells[(y - 1) * size[0] + x - 1].splater[3] = cells[y * size[0] + x].splater[1];
 			}
 		}
 		if (y > 0)
 		{
-			cells[(y-1)*size[0]+x].splater[0] = cells[y*size[0]+x].splater[1];
+			cells[(y - 1) * size[0] + x].splater[0] = cells[y * size[0] + x].splater[1];
 		}
 	}
 	inline void addTileDirt(int x, int y, float value)
 	{
-		if (x < 0) return;
-		if (y < 0) return;
-		if (x >= size[0]) return;
-		if (y >= size[1]) return;
+		if (x < 0)
+			return;
+		if (y < 0)
+			return;
+		if (x >= size[0])
+			return;
+		if (y >= size[1])
+			return;
 
-		cells[y*size[0]+x].splater[1] += value;
-		if (cells[y*size[0]+x].splater[1] > 1) cells[y*size[0]+x].splater[1] = 1;
+		cells[y * size[0] + x].splater[1] += value;
+		if (cells[y * size[0] + x].splater[1] > 1)
+			cells[y * size[0] + x].splater[1] = 1;
 
 		// Ses voisins qui sharent ce vertex
 		if (x > 0)
 		{
-			cells[y*size[0]+x-1].splater[2] = cells[y*size[0]+x].splater[1];
+			cells[y * size[0] + x - 1].splater[2] = cells[y * size[0] + x].splater[1];
 			if (y > 0)
 			{
-				cells[(y-1)*size[0]+x-1].splater[3] = cells[y*size[0]+x].splater[1];
+				cells[(y - 1) * size[0] + x - 1].splater[3] = cells[y * size[0] + x].splater[1];
 			}
 		}
 		if (y > 0)
 		{
-			cells[(y-1)*size[0]+x].splater[0] = cells[y*size[0]+x].splater[1];
+			cells[(y - 1) * size[0] + x].splater[0] = cells[y * size[0] + x].splater[1];
 		}
 	}
 	inline void removeTileDirt(int x, int y, float value)
 	{
-		if (x < 0) return;
-		if (y < 0) return;
-		if (x >= size[0]) return;
-		if (y >= size[1]) return;
+		if (x < 0)
+			return;
+		if (y < 0)
+			return;
+		if (x >= size[0])
+			return;
+		if (y >= size[1])
+			return;
 
-		cells[y*size[0]+x].splater[1] -= value;
-		if (cells[y*size[0]+x].splater[1] < 0) cells[y*size[0]+x].splater[1] = 0;
+		cells[y * size[0] + x].splater[1] -= value;
+		if (cells[y * size[0] + x].splater[1] < 0)
+			cells[y * size[0] + x].splater[1] = 0;
 
 		// Ses voisins qui sharent ce vertex
 		if (x > 0)
 		{
-			cells[y*size[0]+x-1].splater[2] = cells[y*size[0]+x].splater[1];
+			cells[y * size[0] + x - 1].splater[2] = cells[y * size[0] + x].splater[1];
 			if (y > 0)
 			{
-				cells[(y-1)*size[0]+x-1].splater[3] = cells[y*size[0]+x].splater[1];
+				cells[(y - 1) * size[0] + x - 1].splater[3] = cells[y * size[0] + x].splater[1];
 			}
 		}
 		if (y > 0)
 		{
-			cells[(y-1)*size[0]+x].splater[0] = cells[y*size[0]+x].splater[1];
+			cells[(y - 1) * size[0] + x].splater[0] = cells[y * size[0] + x].splater[1];
 		}
 	}
 
 	// Pour tester une tuile (inline celle là)
-	inline bool rayTileTest(int x, int y, CVector3f & p1, CVector3f & p2, CVector3f & normal)
+	inline bool rayTileTest(int x, int y, CVector3f& p1, CVector3f& p2, CVector3f& normal)
 	{
-		if (x>=0 && x<size[0] && y>=0 && y<size[1])
+		if (x >= 0 && x < size[0] && y >= 0 && y < size[1])
 		{
 			float x1 = (float)x;
-			float x2 = (float)x+1;
+			float x2 = (float)x + 1;
 			float y1 = (float)y;
-			float y2 = (float)y+1;
+			float y2 = (float)y + 1;
 			float percent;
-			float height = (float)cells[y*size[0]+x].height;
+			float height = (float)cells[y * size[0] + x].height;
 			CVector3f p;
 
-			if (cells[y*size[0]+x].passable) 
+			if (cells[y * size[0] + x].passable)
 			{
 				// On check juste si on pogne le plancher !
 				if (p1[2] > 0 && p2[2] <= 0)
@@ -446,7 +463,7 @@ public:
 						p[1] >= y1 && p[1] <= y2)
 					{
 						p2 = p;
-						normal.set(0,0,1);
+						normal.set(0, 0, 1);
 						return true;
 					}
 					return false;
@@ -457,18 +474,18 @@ public:
 				}
 			}
 
-			if (!cells[y*size[0]+x].passable) 
+			if (!cells[y * size[0] + x].passable)
 			{
 				// On check si on pogne le plafond
 				if (p1[2] > height && p2[2] <= height)
 				{
-					percent = (p1[2]-height) / fabsf((p2[2]-height) - (p1[2]-height));
+					percent = (p1[2] - height) / fabsf((p2[2] - height) - (p1[2] - height));
 					p = p1 + (p2 - p1) * percent;
 					if (p[0] >= x1 && p[0] <= x2 &&
 						p[1] >= y1 && p[1] <= y2)
 					{
 						p2 = p;
-						normal.set(0,0,1);
+						normal.set(0, 0, 1);
 						return true;
 					}
 				}
@@ -482,7 +499,7 @@ public:
 				if (p[1] <= y2 && p[1] >= y1 && p[2] < height)
 				{
 					p2 = p;
-					normal.set(-1,0,0);
+					normal.set(-1, 0, 0);
 					return true;
 				}
 			}
@@ -495,7 +512,7 @@ public:
 				if (p[1] <= y2 && p[1] >= y1 && p[2] < height)
 				{
 					p2 = p;
-					normal.set(1,0,0);
+					normal.set(1, 0, 0);
 					return true;
 				}
 			}
@@ -508,7 +525,7 @@ public:
 				if (p[0] <= x2 && p[0] >= x1 && p[2] < height)
 				{
 					p2 = p;
-					normal.set(0,-1,0);
+					normal.set(0, -1, 0);
 					return true;
 				}
 			}
@@ -521,11 +538,10 @@ public:
 				if (p[0] <= x2 && p[0] >= x1 && p[2] < height)
 				{
 					p2 = p;
-					normal.set(0,1,0);
+					normal.set(0, 1, 0);
 					return true;
 				}
 			}
-
 		}
 
 		return false;
@@ -541,14 +557,12 @@ public:
 };
 
 // Returns the names of all existing maps
-void GetMapList(std::vector< CString > & maps);
+void GetMapList(std::vector<CString>& maps);
 
 // Returns basic info about the map
-bool GetMapData(CString name, unsigned int & texture, CVector2i & textureSize, CVector2i & size, CString & author);
+bool GetMapData(CString name, unsigned int& texture, CVector2i& textureSize, CVector2i& size, CString& author);
 
 // Tells if a map has everything that is needed for a given game-type
-bool IsMapValid(const Map & map, int gameType);
+bool IsMapValid(const Map& map, int gameType);
 
 #endif
-
-
