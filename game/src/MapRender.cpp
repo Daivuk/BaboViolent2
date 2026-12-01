@@ -24,6 +24,7 @@
 #include "SpawnOverlay.h"
 #include "AssetRegistry.h"
 
+#include <cmath>
 #include <cstdio>
 #include <vector>
 
@@ -41,6 +42,7 @@ void Map::buildAll()
 	buildGround();
 	buildShadow();
 	buildWalls();
+	buildLight();
 }
 
 
@@ -368,6 +370,24 @@ void Map::loadMapPieces(const char* lookFolder)
 	}
 	// one line per map load; the art-pack autotest waits for it per look (tests/autotest/art-pack-looks.txt, ROBO-302)
 	console->add(CString("Map look %s: %d of %d map pieces", lookFolder, loaded, (int)bv2::PIECE_COUNT));
+
+	// ROBO-295: the look's glow sprites, where the pack has them (no placeholder: a blob with no lamp drawn reads as a
+	// floating spot); the round B particles where the pack has them
+	char* glowPath = bv2::assetPath(bv2::themeTextureId(lookFolder, bv2::light::GLOW_SPRITES).c_str());
+	glowAtlas = readable(glowPath);
+	if (glowAtlas)
+	{
+		tex_glow = dktCreateTextureFromFile(glowPath, DKT_FILTER_BILINEAR);
+		glBindTexture(GL_TEXTURE_2D, tex_glow);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	}
+	for (int i = 0; i < bv2::light::EFFECT_COUNT; ++i)
+	{
+		char* path = bv2::assetPath(bv2::light::EFFECT_TEXTURES[i]);
+		if (readable(path))
+			tex_effect[i] = dktCreateTextureFromFile(path, DKT_FILTER_LINEAR);
+	}
 }
 
 void Map::deleteMapPieces()
@@ -377,6 +397,13 @@ void Map::deleteMapPieces()
 			dktDeleteTexture(&t);
 	if (tex_floorAO)
 		dktDeleteTexture(&tex_floorAO);
+	for (unsigned int* t : {&tex_light, &tex_glow})
+		if (*t)
+			dktDeleteTexture(t);
+	for (unsigned int& t : tex_effect)
+		if (t)
+			dktDeleteTexture(&t);
+	glowAtlas = false;
 }
 
 bool Map::hasFloorPieces() const
@@ -642,12 +669,331 @@ void Map::buildWallPieces(CMeshBuilder& builder)
 		}
 }
 
+// ROBO-295: map lighting (MapLight.h, ADR ROBO-289 decision 4). The light map is baked once per wall layout and laid over
+// the floor and the walls with a modulate 2x blend; the glows are redrawn every frame with a slow flicker.
+
+bool Map::lightingOn() const
+{
+	return gameVar.r_mapLighting && tex_light != 0;
+}
+
+int Map::mapLook() const
+{
+	return bv2::themeLook(gameVar.cl_grassTextureForAllMaps ? THEME_GRASS : theme);
+}
+
+namespace
+{
+	// Light map texture coordinates of a point on the map plane
+	void lightUV(float x, float y, int T, int tw, int th, float out[2])
+	{
+		out[0] = x * T / tw;
+		out[1] = y * T / th;
+	}
+}
+
+void Map::buildLight()
+{
+	delete lightFloorMesh;
+	delete lightWallMesh;
+	lightFloorMesh = lightWallMesh = 0;
+	// only over the new map pieces: a pack without them (older packs, the base pack, CI) draws the old look, unlit
+	if (isServer || !hasFloorPieces())
+	{
+		if (tex_light)
+			dktDeleteTexture(&tex_light);
+		lights = bv2::light::Lights();
+		emitTimers.clear();
+		return;
+	}
+
+	const Grid g = decorGrid();
+	const int T = 4; // light changes slowly: 4 texels a cell, filtered
+	int tw = 1, th = 1;
+	while (tw < g.w * T)
+		tw <<= 1;
+	while (th < g.h * T)
+		th <<= 1;
+	// rebake when the walls change; a reload or a look change deletes tex_light
+	if (!tex_light || lightHeights != g.heights || lightTexW != tw || lightTexH != th)
+	{
+		lightHeights = g.heights;
+		lightTexW = tw, lightTexH = th;
+		const int look = mapLook();
+		lights = bv2::light::placeLights(g, look, glowAtlas);
+		emitTimers.assign(lights.glows.size() + lights.emitters.size(), 0.0f);
+		for (size_t i = 0; i < emitTimers.size(); ++i)
+			emitTimers[i] = i < lights.glows.size() ? lights.glows[i].phase : lights.emitters[i - lights.glows.size()].phase;
+		const std::vector<float> light = bv2::light::bakeLight(g, look, lights, T);
+		// stored halved for the 2x blend; outside the map stays neutral
+		std::vector<unsigned char> data((size_t)tw * th * 4, 128);
+		for (int y = 0; y < g.h * T; ++y)
+			for (int x = 0; x < g.w * T; ++x)
+				for (int c = 0; c < 3; ++c)
+					data[((size_t)y * tw + x) * 4 + c] = (unsigned char)(light[((size_t)y * g.w * T + x) * 3 + c] * 127.5f + 0.5f);
+		if (tex_light)
+			dktDeleteTexture(&tex_light);
+		dktCreateTextureFromBuffer(&tex_light, data.data(), tw, th, 4, DKT_FILTER_LINEAR);
+		glBindTexture(GL_TEXTURE_2D, tex_light);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	}
+
+	const CMaterial lit(tex_light, CMaterial::BLEND_MODULATE2X, true);
+	const float white[4] = {1, 1, 1, 1};
+	{
+		CMeshBuilder b(lit);
+		const float p[4][3] = {{0, 0, 0}, {(float)g.w, 0, 0}, {(float)g.w, (float)g.h, 0}, {0, (float)g.h, 0}};
+		float uv[4][2];
+		for (int k = 0; k < 4; ++k)
+			lightUV(p[k][0], p[k][1], T, tw, th, uv[k]);
+		quad(b, p, uv, white);
+		lightFloorMesh = b.compile();
+	}
+
+	// walls: the top takes the light of its own texels; a face runs from the light on the floor (or lower wall) in front
+	// of it at the bottom to the light on its own top at the top. Lifted off the art like the wall decals.
+	CMeshBuilder b(lit);
+	const float LIFT = 0.006f;
+	const float half = 0.5f / T; // half a texel: sample just in front of a face, or just inside the top
+	for (int j = 0; j < g.h; ++j)
+		for (int i = 0; i < g.w; ++i)
+		{
+			const int hh = g.at(i, j);
+			if (!hh)
+				continue;
+			const float z = (float)hh;
+			{
+				const float p[4][3] = {{(float)i, (float)j, z + LIFT}, {i + 1.0f, (float)j, z + LIFT}, {i + 1.0f, j + 1.0f, z + LIFT}, {(float)i, j + 1.0f, z + LIFT}};
+				float uv[4][2];
+				for (int k = 0; k < 4; ++k)
+					lightUV(p[k][0], p[k][1], T, tw, th, uv[k]);
+				quad(b, p, uv, white);
+			}
+			for (int f = 0; f < 4; ++f)
+			{
+				const int front = g.at(i + DIR_X[f], j + DIR_Y[f]);
+				if (front >= hh)
+					continue;
+				float l[2], r[2];
+				faceEnds(f, (float)i, (float)j, l, r);
+				const float ox = DIR_X[f] * LIFT, oy = DIR_Y[f] * LIFT;
+				const float z0 = (float)front;
+				const float p[4][3] = {{l[0] + ox, l[1] + oy, z0}, {r[0] + ox, r[1] + oy, z0}, {r[0] + ox, r[1] + oy, z}, {l[0] + ox, l[1] + oy, z}};
+				float uv[4][2];
+				// along the face, a hair inside the ends so a corner doesn't pick up the next cell's light
+				const float in = 0.02f;
+				const float lx = l[0] + (r[0] - l[0]) * in, ly = l[1] + (r[1] - l[1]) * in;
+				const float rx = r[0] + (l[0] - r[0]) * in, ry = r[1] + (l[1] - r[1]) * in;
+				lightUV(lx + DIR_X[f] * half, ly + DIR_Y[f] * half, T, tw, th, uv[0]);
+				lightUV(rx + DIR_X[f] * half, ry + DIR_Y[f] * half, T, tw, th, uv[1]);
+				lightUV(rx - DIR_X[f] * half, ry - DIR_Y[f] * half, T, tw, th, uv[2]);
+				lightUV(lx - DIR_X[f] * half, ly - DIR_Y[f] * half, T, tw, th, uv[3]);
+				quad(b, p, uv, white);
+			}
+		}
+	lightWallMesh = b.compile();
+}
+
+void Map::renderLightFloor()
+{
+	if (lightingOn() && lightFloorMesh)
+		lightFloorMesh->render();
+}
+
+void Map::renderLightWalls()
+{
+	if (!lightingOn() || !lightWallMesh)
+		return;
+	glPushAttrib(GL_DEPTH_BUFFER_BIT);
+	glDepthMask(GL_FALSE);
+	glDepthFunc(GL_LEQUAL);
+	lightWallMesh->render();
+	glPopAttrib();
+}
+
+namespace
+{
+	// A flat glow quad: corners in counter-clockwise order from the art's bottom-left
+	void glowQuad(int cell, int rot, const float p[4][3])
+	{
+		static const float corner[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+		for (int k = 0; k < 4; ++k)
+		{
+			float uv[2];
+			atlasUV(cell, rot, corner[k][0], corner[k][1], uv);
+			glTexCoord2f(uv[0], uv[1]);
+			glVertex3f(p[k][0], p[k][1], p[k][2]);
+		}
+	}
+}
+
+void Map::renderGlows()
+{
+	// without the look's glow_sprites art there is no lamp, vent or screen to draw, and a placeholder blob reads as a
+	// floating spot (owner playtest): the wall and top glows' baked pools carry the light until the round B art lands
+	if (!lightingOn() || !glowAtlas || lights.glows.empty())
+		return;
+	using namespace bv2::light;
+	const LookLight& L = LOOK_LIGHTS[mapLook()];
+
+	glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT);
+	glDepthMask(GL_FALSE);
+	glEnable(GL_DEPTH_TEST);
+	glDepthFunc(GL_LEQUAL);
+	glDisable(GL_LIGHTING);
+	glDisable(GL_CULL_FACE);
+	glEnable(GL_TEXTURE_2D);
+	glBindTexture(GL_TEXTURE_2D, tex_glow);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_ONE, GL_ONE); // light on black: black adds nothing
+
+	glBegin(GL_QUADS);
+	for (const Glow& G : lights.glows)
+	{
+		const float k = L.glowStrength * flicker(G, lightTime);
+		glColor3f(G.colour.r * k, G.colour.g * k, G.colour.b * k);
+		if (G.place == ON_FLOOR)
+		{
+			const float s = 1.3f, x0 = G.x + 0.5f - s / 2, y0 = G.y + 0.5f - s / 2, zz = 0.01f;
+			const float p[4][3] = {{x0, y0, zz}, {x0 + s, y0, zz}, {x0 + s, y0 + s, zz}, {x0, y0 + s, zz}};
+			glowQuad(G.cell, G.rot, p);
+		}
+		else if (G.place == ON_TOP)
+		{
+			const float s = 0.6f, x0 = G.x + 0.5f - s / 2, y0 = G.y + 0.5f - s / 2, zz = G.z + 0.012f;
+			const float p[4][3] = {{x0, y0, zz}, {x0 + s, y0, zz}, {x0 + s, y0 + s, zz}, {x0, y0 + s, zz}};
+			glowQuad(G.cell, 0, p);
+		}
+		else
+		{
+			// on the face: a band 0.7 wide and tall in the middle of its unit, a hair off the wall
+			float l[2], r[2];
+			faceEnds(G.face, (float)G.x, (float)G.y, l, r);
+			const float ox = DIR_X[G.face] * 0.01f, oy = DIR_Y[G.face] * 0.01f, a = 0.15f, bnd = 0.85f;
+			const float ax = l[0] + (r[0] - l[0]) * a + ox, ay = l[1] + (r[1] - l[1]) * a + oy;
+			const float bx = l[0] + (r[0] - l[0]) * bnd + ox, by = l[1] + (r[1] - l[1]) * bnd + oy;
+			const float p[4][3] = {{ax, ay, G.z + a}, {bx, by, G.z + a}, {bx, by, G.z + bnd}, {ax, ay, G.z + bnd}};
+			glowQuad(G.cell, 0, p);
+			// and its spill on the floor cell in front, the art's bottom toward the wall
+			const int fx = G.x + DIR_X[G.face], fy = G.y + DIR_Y[G.face];
+			glColor3f(G.colour.r * k * 0.5f, G.colour.g * k * 0.5f, G.colour.b * k * 0.5f);
+			const float q[4][3] = {{(float)fx, (float)fy, 0.01f}, {fx + 1.0f, (float)fy, 0.01f}, {fx + 1.0f, fy + 1.0f, 0.01f}, {(float)fx, fy + 1.0f, 0.01f}};
+			glowQuad(GC_SPILL, (G.face + 2) & 3, q);
+		}
+	}
+	glEnd();
+	glPopAttrib();
+}
+
+void Map::updateLights(float delay)
+{
+	lightTime += delay;
+	if (!lightingOn() || emitTimers.empty())
+		return;
+	using namespace bv2::light;
+	const float rate = gameVar.r_reducedParticles ? 0.5f : 1.0f;
+	auto nearCamera = [&](float x, float y)
+	{ return std::fabs(x - camLookAt[0]) < 14 && std::fabs(y - camLookAt[1]) < 11; };
+	auto rnd = [](float a, float b)
+	{ return a + (b - a) * (float)(rand() % 1000) / 999.0f; };
+
+	auto spawn = [&](int kind, const CVector3f& pos, float spread)
+	{
+		const CVector3f lo = pos - CVector3f(spread, spread, 0), hi = pos + CVector3f(spread, spread, 0);
+		unsigned int* glow = tex_effect[EFFECT_EMBER] ? &tex_effect[EFFECT_EMBER] : &gameVar.tex_shotGlow;
+		unsigned int* smoke = tex_effect[EFFECT_SMOKE] ? &tex_effect[EFFECT_SMOKE] : &gameVar.tex_smoke1;
+		unsigned int* steam = tex_effect[EFFECT_STEAM] ? &tex_effect[EFFECT_STEAM] : &gameVar.tex_smoke1;
+		unsigned int* dust = tex_effect[EFFECT_DUST] ? &tex_effect[EFFECT_DUST] : &gameVar.tex_smoke1;
+		switch (kind)
+		{
+			case EMIT_EMBERS: // rise toward the camera and fade, amber
+				dkpCreateParticleEx(lo, hi, CVector3f(0, 0, 1), 0.3f, 0.9f, 0, 35, 0.04f, 0.07f, 0.01f, 0.02f, 1.0f, 2.2f,
+									CColor4f(1, 0.7f, 0.3f, 1), CColor4f(1, 0.6f, 0.2f, 1), CColor4f(1, 0.5f, 0.1f, 0), CColor4f(1, 0.45f, 0.1f, 0),
+									0, 360, -90, 90, -0.02f, 0.2f, 1, 1, glow, 0, DKP_SRC_ALPHA, DKP_ONE);
+				break;
+			case EMIT_SPARKS: // a short burst that falls back
+				dkpCreateParticleEx(lo, hi, CVector3f(0, 0, 1), 1.0f, 2.2f, 20, 70, 0.03f, 0.05f, 0.01f, 0.01f, 0.3f, 0.7f,
+									CColor4f(1, 0.85f, 0.55f, 1), CColor4f(1, 0.8f, 0.5f, 1), CColor4f(1, 0.6f, 0.2f, 0), CColor4f(1, 0.6f, 0.2f, 0),
+									0, 360, 0, 0, 0.15f, 0.3f, 3, 6, glow, 0, DKP_SRC_ALPHA, DKP_ONE);
+				break;
+			case EMIT_SMOKE: // dark, slow, wide
+				dkpCreateParticleEx(lo, hi, CVector3f(0, 0, 1), 0.15f, 0.35f, 0, 30, 0.2f, 0.3f, 0.6f, 0.9f, 2.0f, 3.5f,
+									CColor4f(0.25f, 0.24f, 0.23f, 0.35f), CColor4f(0.3f, 0.28f, 0.26f, 0.3f), CColor4f(0.3f, 0.3f, 0.3f, 0), CColor4f(0.35f, 0.33f, 0.3f, 0),
+									0, 360, -20, 20, 0, 0.3f, 1, 1, smoke, 0, DKP_SRC_ALPHA, DKP_ONE_MINUS_SRC_ALPHA);
+				break;
+			case EMIT_STEAM: // pale, quick to vanish
+				dkpCreateParticleEx(lo, hi, CVector3f(0, 0, 1), 0.2f, 0.4f, 0, 25, 0.12f, 0.18f, 0.4f, 0.6f, 1.2f, 2.2f,
+									CColor4f(0.9f, 0.92f, 0.95f, 0.25f), CColor4f(0.9f, 0.9f, 0.9f, 0.2f), CColor4f(0.9f, 0.92f, 0.95f, 0), CColor4f(0.9f, 0.9f, 0.9f, 0),
+									0, 360, -30, 30, 0, 0.3f, 1, 1, steam, 0, DKP_SRC_ALPHA, DKP_ONE_MINUS_SRC_ALPHA);
+				break;
+			case EMIT_DUST: // drifts along the floor away from the sun
+			{
+				const LookLight& L = LOOK_LIGHTS[mapLook()];
+				dkpCreateParticleEx(lo, hi, CVector3f(-L.sunX, -L.sunY, 0.1f), 0.1f, 0.25f, 0, 20, 0.4f, 0.6f, 0.8f, 1.1f, 3.0f, 5.0f,
+									CColor4f(0.85f, 0.75f, 0.65f, 0.10f), CColor4f(0.8f, 0.7f, 0.6f, 0.08f), CColor4f(0.85f, 0.75f, 0.65f, 0), CColor4f(0.8f, 0.7f, 0.6f, 0),
+									0, 360, -10, 10, 0, 0.05f, 1, 1, dust, 0, DKP_SRC_ALPHA, DKP_ONE_MINUS_SRC_ALPHA);
+				break;
+			}
+		}
+	};
+	auto interval = [](int kind)
+	{
+		switch (kind)
+		{
+			case EMIT_EMBERS:
+				return 0.35f;
+			case EMIT_SMOKE:
+				return 0.7f;
+			case EMIT_STEAM:
+				return 0.5f;
+			case EMIT_DUST:
+				return 1.8f;
+			case EMIT_SPARKS:
+				return 3.0f;
+		}
+		return 1.0f;
+	};
+
+	for (size_t i = 0; i < emitTimers.size(); ++i)
+	{
+		int kind;
+		CVector3f pos;
+		float spread = 0.1f;
+		if (i < lights.glows.size())
+		{
+			const Glow& G = lights.glows[i];
+			kind = G.emit;
+			if (G.place == ON_FLOOR)
+				pos = CVector3f(G.x + 0.5f, G.y + 0.5f, 0.05f), spread = 0.4f;
+			else if (G.place == ON_TOP)
+				pos = CVector3f(G.x + 0.5f, G.y + 0.5f, G.z + 0.1f), spread = 0.15f;
+			else
+				pos = CVector3f(G.x + 0.5f + DIR_X[G.face] * 0.6f, G.y + 0.5f + DIR_Y[G.face] * 0.6f, G.z + 0.5f), spread = 0.2f;
+		}
+		else
+		{
+			const Emitter& E = lights.emitters[i - lights.glows.size()];
+			kind = E.kind;
+			pos = CVector3f(E.x, E.y, E.z), spread = 0.5f;
+		}
+		if (kind == EMIT_NONE || !nearCamera(pos[0], pos[1]))
+			continue;
+		emitTimers[i] -= delay * rate;
+		if (emitTimers[i] > 0)
+			continue;
+		emitTimers[i] = interval(kind) * rnd(0.6f, 1.4f);
+		spawn(kind, pos, spread);
+	}
+}
+
 void Map::renderGround()
 {
 	glPushAttrib(GL_ENABLE_BIT);
 	glDepthMask(GL_FALSE);
 	//--- Render the map
 	groundMesh->render();
+	renderLightFloor();
 
 	// render the grid for the editor
 	if(isEditor)
@@ -717,7 +1063,9 @@ void Map::renderGround()
 
 void Map::renderShadow()
 {
-	if (gameVar.r_shadowQuality == 0) return;
+	// with map lighting on, the baked sun shadow takes the old wall shadow's place
+	if (gameVar.r_shadowQuality == 0 || lightingOn())
+		return;
 
 	shadowMesh->render();
 }
@@ -725,6 +1073,7 @@ void Map::renderShadow()
 void Map::renderWalls()
 {
 	wallMesh->render();
+	renderLightWalls();
 
 	// Tout est fini, on peut maintenant renderer le plancher dans le zbuffer
 	glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
@@ -735,6 +1084,9 @@ void Map::renderWalls()
 			glVertex2i(size[0]+1,size[1]+1);
 		glEnd();
 	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+
+	// glows last: the floor is in the depth buffer now, so players and walls in front hide them
+	renderGlows();
 }
 
 #endif

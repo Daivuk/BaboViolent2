@@ -59,6 +59,7 @@ public:
 	CControl * chk_particleLighting;
 	CControl * chk_particleSorting;
 	CControl * chk_terrainSplater;
+	CControl* chk_mapLighting;
 	CControl * chk_showCasing;
 	CControl * chk_groundMark;
     CControl * chk_reducedParticles;

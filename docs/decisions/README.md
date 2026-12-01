@@ -128,3 +128,4 @@ What we do, in one or two sentences.
 | [ROBO-288](ROBO-288-red-hit-spray-again.md) | Hit spray and floor splats are red again; the art pack's splats are smaller | Accepted |
 | [ROBO-289](ROBO-289-automatic-map-decoration-and-faked-lighting.md) | Map decoration is automatic with optional overrides; map lighting is faked without shaders | Accepted (amended by ROBO-292) |
 | [ROBO-292](ROBO-292-map-pieces-seeded-by-local-content.md) | Map pieces are seeded by the cells around them, not the whole map | Accepted |
+| [ROBO-295](ROBO-295-baked-light-map-over-map-pieces.md) | Map lighting is a baked light map with a modulate 2x blend, only over the map pieces | Accepted |

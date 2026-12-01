@@ -46,6 +46,7 @@ public:
 	{
 		BLEND_NONE,
 		BLEND_ALPHA,
+		BLEND_MODULATE2X, // ROBO-295 light map: 0.5 leaves the colour, 0 black, 1 twice as bright
 	};
 
 	//--- Constructor/Destructor

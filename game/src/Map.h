@@ -31,6 +31,7 @@
 #include "CWeather.h"
 #	include "MapThemes.h"
 #	include "MapDecor.h"
+#	include "MapLight.h"
 
 #	define SHADOW_DETAIL 32
 
@@ -189,6 +190,18 @@ public:
 	unsigned int tex_floorAO;
 	std::vector<int> floorAOHeights; // the wall layout tex_floorAO was baked for (splat edits rebuild the floor often)
 
+	// ROBO-295: map lighting. The baked light map and the meshes that lay it over the floor and the walls, the glows
+	// and emitters of the map, and the glow and particle art (0: the game's own soft glow, the stock particles)
+	unsigned int tex_light;
+	std::vector<int> lightHeights; // the wall layout tex_light was baked for
+	int lightTexW, lightTexH;
+	unsigned int tex_glow;
+	bool glowAtlas; // tex_glow is the look's 4 x 4 glow_sprites, not the game's single soft glow
+	unsigned int tex_effect[bv2::light::EFFECT_COUNT];
+	bv2::light::Lights lights;
+	std::vector<float> emitTimers; // one per glow, then one per emitter
+	float lightTime;
+
 	// La texture de la map (la meme en tant que tel !)
 	unsigned int texMap;
 	CVector2f texMapSize;
@@ -239,6 +252,8 @@ public:
 	CMesh* groundMesh;
 	CMesh* shadowMesh;
 	CMesh* wallMesh;
+	CMesh* lightFloorMesh;
+	CMesh* lightWallMesh;
 #endif
 	CVector3f flagPos[2];
 	CVector3f flagLastPos[2];
@@ -296,6 +311,15 @@ public:
 	void buildWallPieces(CMeshBuilder& builder);
 	void loadMapPieces(const char* lookFolder);
 	void deleteMapPieces();
+
+	// ROBO-295: map lighting (MapLight.h); built with the map, drawn and updated only while r_mapLighting is on
+	bool lightingOn() const;
+	int mapLook() const;
+	void buildLight();
+	void renderLightFloor();
+	void renderLightWalls();
+	void renderGlows();
+	void updateLights(float delay);
 
 	void renderGround();
 	void renderShadow();

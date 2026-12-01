@@ -72,6 +72,10 @@ void CMaterial::enable(SVertex* first) const
 		{
 			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 		}
+		else if (m_blend == BLEND_MODULATE2X)
+		{
+			glBlendFunc(GL_DST_COLOR, GL_SRC_COLOR);
+		}
 	}
 	else
 	{

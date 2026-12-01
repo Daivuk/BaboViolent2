@@ -680,6 +680,8 @@ GameVar::GameVar()
 	dksvarRegister(CString("r_particleSort [bool : true | false (default false)]"), &r_particleSort, true);
 	r_terrainSplater = true;
 	dksvarRegister(CString("r_terrainSplater [bool : true | false (default true)]"), &r_terrainSplater, true);
+	r_mapLighting = true;
+	dksvarRegister(CString("r_mapLighting [bool : true | false (default true)]"), &r_mapLighting, true);
 	r_showCasing = true;
 	dksvarRegister(CString("r_showCasing [bool : true | false (default true)]"), &r_showCasing, true);
 	r_showGroundMark = true;

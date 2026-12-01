@@ -196,6 +196,14 @@ textures/themes/scrap-deck/wall_trim_lip_worn	textures/themes/scrap-deck/wall_tr
 textures/themes/scrap-deck/wall_trim_base	textures/themes/scrap-deck/wall_trim_base.png	texture	PNG 256×64×24	Robo Violence 2 contributors		GPL-3.0-or-later	missing
 textures/themes/scrap-deck/wall_trim_base_buried	textures/themes/scrap-deck/wall_trim_base_buried.png	texture	PNG 256×64×24	Robo Violence 2 contributors		GPL-3.0-or-later	missing
 textures/themes/scrap-deck/wall_decals	textures/themes/scrap-deck/wall_decals.png	texture	PNG 1024×1024×32	Robo Violence 2 contributors		GPL-3.0-or-later	missing
+textures/themes/wasteland/glow_sprites	textures/themes/wasteland/glow_sprites.png	texture	PNG 1024×1024×24	Robo Violence 2 contributors		GPL-3.0-or-later	missing
+textures/themes/foundry/glow_sprites	textures/themes/foundry/glow_sprites.png	texture	PNG 1024×1024×24	Robo Violence 2 contributors		GPL-3.0-or-later	missing
+textures/themes/winter-coming/glow_sprites	textures/themes/winter-coming/glow_sprites.png	texture	PNG 1024×1024×24	Robo Violence 2 contributors		GPL-3.0-or-later	missing
+textures/themes/scrap-deck/glow_sprites	textures/themes/scrap-deck/glow_sprites.png	texture	PNG 1024×1024×24	Robo Violence 2 contributors		GPL-3.0-or-later	missing
+textures/effects/ember	textures/effects/ember.png	texture	PNG 128×128×24	Robo Violence 2 contributors		GPL-3.0-or-later	missing
+textures/effects/smoke_soft	textures/effects/smoke_soft.png	texture	PNG 128×128×32	Robo Violence 2 contributors		GPL-3.0-or-later	missing
+textures/effects/steam	textures/effects/steam.png	texture	PNG 128×128×32	Robo Violence 2 contributors		GPL-3.0-or-later	missing
+textures/effects/dust	textures/effects/dust.png	texture	PNG 128×128×32	Robo Violence 2 contributors		GPL-3.0-or-later	missing
 textures/themes/animal/tex_floor	textures/themes/animal/tex_floor.tga	texture	TGA 128×128×32	Robo Violence 2 contributors	tools/gen-placeholder-content.py	GPL-3.0-or-later	generated placeholder
 textures/themes/animal/tex_floor_dirt	textures/themes/animal/tex_floor_dirt.tga	texture	TGA 128×128×32	Robo Violence 2 contributors	tools/gen-placeholder-content.py	GPL-3.0-or-later	generated placeholder
 textures/themes/animal/tex_wall_center	textures/themes/animal/tex_wall_center.tga	texture	TGA 128×128×32	Robo Violence 2 contributors	tools/gen-placeholder-content.py	GPL-3.0-or-later	generated placeholder

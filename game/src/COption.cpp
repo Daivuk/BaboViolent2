@@ -208,6 +208,13 @@ COption::COption(CControl * in_parent, CControl * in_alignTo)
 		chk_wallShadow = new CControl(instance, CVector2i(10,10), CVector2i(25,25),"", this, "CHECK", label1, CONTROL_SNAP_RIGHT);
 		chk_wallShadow->check = (gameVar.r_shadowQuality == 2)?true:false;
 
+		//--- Map lighting (ROBO-295)
+		label1 = new CControl(instance, CVector2i(20, 10), CVector2i(200, 25), "Map lighting:", this, "LABEL", label1, CONTROL_SNAP_BOTTOM);
+		label1->textAlign = CONTROL_TEXTALIGN_MIDDLERIGHT;
+		label1->toolTips = "Light and shadow on maps, glowing lava and lamps, embers and smoke.\nTurn off for more frames per second.";
+		chk_mapLighting = new CControl(instance, CVector2i(10, 10), CVector2i(25, 25), "", this, "CHECK", label1, CONTROL_SNAP_RIGHT);
+		chk_mapLighting->check = gameVar.r_mapLighting;
+
 		//--- Player's shadow
 		label1 = new CControl(instance, CVector2i(20,10), CVector2i(200,25),"Player's shadow:", this, "LABEL", label1, CONTROL_SNAP_BOTTOM);
 		label1->textAlign = CONTROL_TEXTALIGN_MIDDLERIGHT;
@@ -717,6 +724,7 @@ void COption::Click(CControl * control)
 		gameVar.r_particleLighting = chk_particleLighting->check;
 		gameVar.r_particleSort = chk_particleSorting->check;
 		gameVar.r_terrainSplater = chk_terrainSplater->check;
+		gameVar.r_mapLighting = chk_mapLighting->check;
 		gameVar.r_showCasing = chk_showCasing->check;
 		gameVar.r_showGroundMark = chk_groundMark->check;
 		gameVar.r_reflection = chk_reflection->check;
@@ -834,6 +842,7 @@ void COption::Validate(CControl * control)
 		gameVar.r_particleLighting = chk_particleLighting->check;
 		gameVar.r_particleSort = chk_particleSorting->check;
 		gameVar.r_terrainSplater = chk_terrainSplater->check;
+		gameVar.r_mapLighting = chk_mapLighting->check;
 		gameVar.r_showCasing = chk_showCasing->check;
 		gameVar.r_showGroundMark = chk_groundMark->check;
 		gameVar.r_reflection = chk_reflection->check;

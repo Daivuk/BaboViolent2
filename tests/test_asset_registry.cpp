@@ -2,6 +2,7 @@
 // and resolves to a path no loader opens. ROBO-234: packs stack, an id resolves to the topmost pack holding its file.
 #include "AssetRegistry.h"
 #include "MapThemes.h"
+#include "MapLight.h"
 
 #include <cstdio>
 #include <cstring>
@@ -114,6 +115,17 @@ int main(int argc, char** argv)
 			if (!bv2::assetKnown(id.c_str()))
 				std::printf("FAIL: map piece %s is not in the manifest\n", id.c_str()), g_fail = 1;
 		}
+
+	// ROBO-295: the round B glow sprites of each look and the map lighting particles (rows with source missing)
+	for (const char* folder : bv2::LOOK_FOLDERS)
+	{
+		const std::string id = bv2::themeTextureId(folder, bv2::light::GLOW_SPRITES);
+		if (!bv2::assetKnown(id.c_str()))
+			std::printf("FAIL: glow sprites %s are not in the manifest\n", id.c_str()), g_fail = 1;
+	}
+	for (const char* id : bv2::light::EFFECT_TEXTURES)
+		if (!bv2::assetKnown(id))
+			std::printf("FAIL: effect %s is not in the manifest\n", id), g_fail = 1;
 
 	check(!bv2::assetKnown("models/NoSuchModel"), "an unknown id is known");
 	char* first = bv2::assetPath("models/NoSuchModel");

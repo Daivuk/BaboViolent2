@@ -60,9 +60,9 @@ static bool saneMapSize(int x, int y)
 	return x >= 1 && x <= 256 && y >= 1 && y <= 256;
 }
 
-Map::Map(CString mapFilename, Game * _game, unsigned int font, bool editor, int sizeX, int sizeY)
+Map::Map(CString mapFilename, Game* _game, unsigned int font, bool editor, int sizeX, int sizeY)
 #ifndef CONSOLE
-: groundMesh(0), shadowMesh(0), wallMesh(0), texMap(0) // texMap: ~Map deletes it, also after an early R5 return
+	: groundMesh(0), shadowMesh(0), wallMesh(0), lightFloorMesh(0), lightWallMesh(0), texMap(0) // texMap: ~Map deletes it, also after an early R5 return
 #endif
 {
 	aStar = 0;
@@ -98,6 +98,13 @@ Map::Map(CString mapFilename, Game * _game, unsigned int font, bool editor, int 
 	for (unsigned int& t : tex_piece)
 		t = 0;
 	tex_floorAO = 0;
+	tex_light = 0;
+	lightTexW = lightTexH = 0;
+	tex_glow = 0;
+	glowAtlas = false;
+	for (unsigned int& t : tex_effect)
+		t = 0;
+	lightTime = 0;
 
 	if (!isServer)
 	{
@@ -1021,6 +1028,8 @@ Map::~Map()
 		if(groundMesh) delete groundMesh;
 		if(shadowMesh) delete shadowMesh;
 		if(wallMesh) delete wallMesh;
+		delete lightFloorMesh;
+		delete lightWallMesh;
 	}
 #endif
 }
@@ -1139,6 +1148,7 @@ void Map::update(float delay, Player * thisPlayer)
 	}
 
 	if (m_weather) m_weather->update(delay, this);
+	updateLights(delay);
 
 	updateDummies();
 
