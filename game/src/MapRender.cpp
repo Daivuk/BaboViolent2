@@ -21,7 +21,10 @@
 #include "MapThemes.h"
 #include "Game.h"
 #include "SpawnOverlay.h"
+#include "AssetRegistry.h"
 
+#include <cstdio>
+#include <vector>
 
 #ifndef CONSOLE
 #ifdef RENDER_LAYER_TOGGLE
@@ -65,11 +68,17 @@ void Map::buildGround()
 		//--- Base texture
 		buildGroundLayer(builder);
 
-		//--- Splat
-		builder.bind(splat);
-		buildGroundLayer(builder, true);
-
+		//--- Splat: the floor over the dirt, the look's plates when it has them (ROBO-292)
+		if (hasFloorPieces())
+			buildGroundPieces(builder, true);
+		else
+		{
+			builder.bind(splat);
+			buildGroundLayer(builder, true);
+		}
 	}
+	else if (hasFloorPieces())
+		buildGroundPieces(builder, false);
 	else
 	{
 		//--- No splatting, just render splat texture
@@ -170,6 +179,13 @@ void Map::buildWalls()
 
 	CMaterial wall(tex_wall, CMaterial::BLEND_NONE, true);
 	CMeshBuilder builder(wall);
+
+	if (hasWallPieces())
+	{
+		buildWallPieces(builder);
+		wallMesh = builder.compile();
+		return;
+	}
 
 	int i,j,h;
 	for (j=0;j<size[1];++j)
@@ -276,6 +292,349 @@ void Map::buildWallSide(CMeshBuilder& builder,float* vert1, float* vert2, float*
 	builder.vertex(vert3[0],vert3[1],vert3[2],1,h);
 	builder.vertex(vert4[0],vert4[1],vert4[2],0,h);
 	builder.vertex(vert2[0],vert2[1],vert2[2],1,0);
+}
+
+//
+// ROBO-292, ROBO-293: the floor and walls from the look's map pieces. MapDecor.h picks the pieces; this part only
+// turns the picks into quads. Piece contract: rv2-docs map-art-round-a HANDOFF-MAPA.md.
+//
+
+namespace
+{
+	using namespace bv2::decor;
+
+	// A quad as two triangles, corners counter-clockwise from bottom-left (the old wall code's winding)
+	void quad(CMeshBuilder& b, const float p[4][3], const float uv[4][2], const float shade[4], float alpha[4] = 0)
+	{
+		static const int order[6] = {3, 0, 1, 2, 3, 1};
+		for (int i : order)
+		{
+			b.colour(shade[i], shade[i], shade[i], alpha ? alpha[i] : 1.0f);
+			b.vertex(p[i][0], p[i][1], p[i][2], uv[i][0], uv[i][1]);
+		}
+	}
+
+	// uv of a point (u, v) in a cell for atlas cell `cell` (4 x 4, top row first) turned `rot` quarter turns
+	void atlasUV(int cell, int rot, float u, float v, float out[2])
+	{
+		rotateUV(u, v, rot);
+		out[0] = ((cell & 3) + u) * 0.25f;
+		out[1] = 1.0f - ((cell >> 2) + 1 - v) * 0.25f; // PNG rows load bottom first: the top row is v near 1
+	}
+
+	// Ends of wall face f (south, east, north, west) of cell (x, y), left then right as one stands in front of it
+	void faceEnds(int f, float x, float y, float left[2], float right[2])
+	{
+		static const float L[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+		static const float R[4][2] = {{1, 0}, {1, 1}, {0, 1}, {0, 0}};
+		left[0] = x + L[f][0], left[1] = y + L[f][1];
+		right[0] = x + R[f][0], right[1] = y + R[f][1];
+	}
+
+	// One band of wall face f from height za to zb, u from u0 (left) to u1, v from va to vb, pushed `out` off the face
+	void faceBand(CMeshBuilder& b, int f, int x, int y, float za, float zb, float u0, float u1, float va, float vb,
+				  float shade, float out = 0)
+	{
+		float l[2], r[2];
+		faceEnds(f, (float)x, (float)y, l, r);
+		const float ox = DIR_X[f] * out, oy = DIR_Y[f] * out;
+		const float p[4][3] = {{l[0] + ox, l[1] + oy, za}, {r[0] + ox, r[1] + oy, za}, {r[0] + ox, r[1] + oy, zb}, {l[0] + ox, l[1] + oy, zb}};
+		const float uv[4][2] = {{u0, va}, {u1, va}, {u1, vb}, {u0, vb}};
+		const float s[4] = {shade, shade, shade, shade};
+		quad(b, p, uv, s);
+	}
+
+	bool readable(const char* path)
+	{
+		FILE* f = path ? fopen(path, "rb") : 0;
+		if (f)
+			fclose(f);
+		return f != 0;
+	}
+}
+
+void Map::loadMapPieces(const char* lookFolder)
+{
+	deleteMapPieces();
+	for (int i = 0; i < bv2::PIECE_COUNT; ++i)
+	{
+		char* path = bv2::assetPath(bv2::themeTextureId(lookFolder, bv2::MAP_PIECES[i]).c_str());
+		// a pack without the piece (older packs, the base pack) leaves 0 quietly: the old floor and walls draw
+		if (readable(path))
+			tex_piece[i] = dktCreateTextureFromFile(path, DKT_FILTER_BILINEAR);
+	}
+}
+
+void Map::deleteMapPieces()
+{
+	for (unsigned int& t : tex_piece)
+		if (t)
+			dktDeleteTexture(&t);
+	if (tex_floorAO)
+		dktDeleteTexture(&tex_floorAO);
+}
+
+bool Map::hasFloorPieces() const
+{
+	return tex_piece[bv2::PIECE_FLOOR_PLATE_0] != 0;
+}
+
+bool Map::hasWallPieces() const
+{
+	static const int needed[] = {bv2::PIECE_TOP_FILL_A, bv2::PIECE_TOP_EDGE, bv2::PIECE_TOP_CORNER_OUT, bv2::PIECE_TOP_CORNER_IN,
+								 bv2::PIECE_SIDE_PLAIN};
+	for (int n : needed)
+		if (!tex_piece[n])
+			return false;
+	return true;
+}
+
+bv2::decor::Grid Map::decorGrid() const
+{
+	Grid g;
+	g.w = size[0];
+	g.h = size[1];
+	g.heights.resize((size_t)size[0] * (size_t)size[1]);
+	for (size_t i = 0; i < g.heights.size(); ++i)
+		g.heights[i] = cells[i].passable ? 0 : (cells[i].height > 0 ? cells[i].height : 1);
+	return g;
+}
+
+void Map::buildGroundPieces(CMeshBuilder& builder, bool splat)
+{
+	const Grid g = decorGrid();
+
+	// the plates the look has, in id order (a dropped variant leaves no gap)
+	unsigned int plates[bv2::FLOOR_PLATE_COUNT];
+	int plateCount = 0;
+	for (int i = 0; i < bv2::FLOOR_PLATE_COUNT; ++i)
+		if (tex_piece[bv2::PIECE_FLOOR_PLATE_0 + i])
+			plates[plateCount++] = tex_piece[bv2::PIECE_FLOOR_PLATE_0 + i];
+
+	static const float corner[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+	static const int splatIndex[4] = {1, 2, 3, 0}; // splater[] order of those corners (buildGroundLayer)
+	const float white[4] = {1, 1, 1, 1};
+	std::vector<FloorPick> picks((size_t)g.w * (size_t)g.h);
+	for (int j = 0; j < g.h; ++j)
+		for (int i = 0; i < g.w; ++i)
+		{
+			if (g.at(i, j))
+				continue;
+			const FloorPick& f = picks[(size_t)j * g.w + i] = pickFloor(g, i, j, plateCount);
+			builder.bind(CMaterial(plates[f.plate], splat ? CMaterial::BLEND_ALPHA : CMaterial::BLEND_NONE, true));
+			float p[4][3], uv[4][2], alpha[4];
+			for (int k = 0; k < 4; ++k)
+			{
+				p[k][0] = i + corner[k][0], p[k][1] = j + corner[k][1], p[k][2] = 0;
+				uv[k][0] = corner[k][0], uv[k][1] = corner[k][1];
+				rotateUV(uv[k][0], uv[k][1], f.rot);
+				alpha[k] = splat ? 1 - cells[j * size[0] + i].splater[splatIndex[k]] : 1;
+			}
+			quad(builder, p, uv, white, alpha);
+		}
+
+	// decals over every plate, then the contact shadow over both
+	if (tex_piece[bv2::PIECE_FLOOR_DECALS])
+	{
+		builder.bind(CMaterial(tex_piece[bv2::PIECE_FLOOR_DECALS], CMaterial::BLEND_ALPHA, true));
+		for (int j = 0; j < g.h; ++j)
+			for (int i = 0; i < g.w; ++i)
+			{
+				if (g.at(i, j))
+					continue;
+				for (const Decal& d : picks[(size_t)j * g.w + i].decals)
+				{
+					if (d.cell < 0)
+						continue;
+					float p[4][3], uv[4][2];
+					for (int k = 0; k < 4; ++k)
+					{
+						p[k][0] = i + corner[k][0], p[k][1] = j + corner[k][1], p[k][2] = 0;
+						atlasUV(d.cell, d.rot, corner[k][0], corner[k][1], uv[k]);
+					}
+					quad(builder, p, uv, white);
+				}
+			}
+	}
+	buildFloorAO(builder, g);
+}
+
+void Map::bakeFloorAO(const Grid& g, int T, int tw, int th)
+{
+	std::vector<unsigned char> data((size_t)tw * th * 4, 0);
+	for (int y = 0; y < g.h * T; ++y)
+		for (int x = 0; x < g.w * T; ++x)
+		{
+			const int cx = x / T, cy = y / T;
+			// under a wall: as dark as the floor right at it, so filtering doesn't lighten the line along the wall
+			const float ao = g.at(cx, cy) ? 0.58f : floorAO(g, cx, cy, (x % T + 0.5f) / T, (y % T + 0.5f) / T);
+			data[((size_t)y * tw + x) * 4 + 3] = (unsigned char)((1.0f - ao) * 255.0f + 0.5f);
+		}
+	dktCreateTextureFromBuffer(&tex_floorAO, data.data(), tw, th, 4, DKT_FILTER_LINEAR);
+	glBindTexture(GL_TEXTURE_2D, tex_floorAO);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+}
+
+void Map::buildFloorAO(CMeshBuilder& builder, const Grid& g)
+{
+	// 8 texels a cell in a power-of-two texture, black with the shadow in alpha, one quad over the map
+	const int T = 8;
+	int tw = 1, th = 1;
+	while (tw < g.w * T)
+		tw <<= 1;
+	while (th < g.h * T)
+		th <<= 1;
+	// rebake when the walls change; the map size only changes with a reload, which deletes tex_floorAO
+	if (!tex_floorAO || floorAOHeights != g.heights)
+	{
+		floorAOHeights = g.heights;
+		bakeFloorAO(g, T, tw, th);
+	}
+
+	builder.bind(CMaterial(tex_floorAO, CMaterial::BLEND_ALPHA, true));
+	const float u1 = (float)(g.w * T) / tw, v1 = (float)(g.h * T) / th;
+	const float p[4][3] = {{0, 0, 0}, {(float)g.w, 0, 0}, {(float)g.w, (float)g.h, 0}, {0, (float)g.h, 0}};
+	const float uv[4][2] = {{0, 0}, {u1, 0}, {u1, v1}, {0, v1}};
+	const float white[4] = {1, 1, 1, 1};
+	quad(builder, p, uv, white);
+}
+
+void Map::buildWallPieces(CMeshBuilder& builder)
+{
+	const Grid g = decorGrid();
+	auto tex = [&](int piece, int fallback)
+	{ return tex_piece[piece] ? tex_piece[piece] : tex_piece[fallback]; };
+
+	// sides darkened by direction as before (south, east, north, west)
+	float faceShade[4] = {1, 1, 1, 1};
+	if (gameVar.r_shadowQuality > 0)
+	{
+		faceShade[0] = 0.35f;
+		faceShade[1] = 0.4f;
+		faceShade[2] = 0.7f;
+		faceShade[3] = 0.8f;
+	}
+	const bool trims = tex_piece[bv2::PIECE_TRIM_LIP] && tex_piece[bv2::PIECE_TRIM_BASE];
+	const float TRIM = 0.25f; // a trim strip is a quarter unit tall
+	std::vector<WallPick> picks((size_t)g.w * (size_t)g.h);
+
+	for (int j = 0; j < g.h; ++j)
+		for (int i = 0; i < g.w; ++i)
+		{
+			const int hh = g.at(i, j);
+			if (!hh)
+				continue;
+			const WallPick& w = picks[(size_t)j * g.w + i] = pickWall(g, i, j);
+			const float z = (float)hh;
+
+			// top: taller walls to the left, above or diagonally darken it, as the old top did
+			auto taller = [&](int dx, int dy)
+			{
+				const int n = g.at(i + dx, j + dy);
+				return n != BORDER && n > hh;
+			};
+			const float s = 0.4f;
+			const bool tl = taller(-1, 0), tt = taller(0, 1), td = taller(-1, 1);
+			const float cs[4] = {tl ? s : 1, 1, tt ? s : 1, tl || tt || td ? s : 1}; // BL, BR, TR, TL
+			auto shadeAt = [&](float u, float v)
+			{
+				return (cs[0] * (1 - u) + cs[1] * u) * (1 - v) + (cs[3] * (1 - u) + cs[2] * u) * v;
+			};
+			const unsigned int baseTex = w.base == BASE_PILLAR	 ? tex(bv2::PIECE_TOP_PILLAR, bv2::PIECE_TOP_FILL_A)
+										 : w.base == BASE_FILL_B ? tex(bv2::PIECE_TOP_FILL_B, bv2::PIECE_TOP_FILL_A)
+																 : tex_piece[bv2::PIECE_TOP_FILL_A];
+			static const int pieceTex[4] = {-1, bv2::PIECE_TOP_EDGE, bv2::PIECE_TOP_CORNER_OUT, bv2::PIECE_TOP_CORNER_IN};
+			bool anyEdge = false;
+			for (int q = 0; q < 4; ++q)
+			{
+				const Quarter& Q = w.quarters[q];
+				anyEdge = anyEdge || Q.piece != TOP_FILL;
+				builder.bind(CMaterial(Q.piece == TOP_FILL ? baseTex : tex_piece[pieceTex[Q.piece]], CMaterial::BLEND_NONE, true));
+				const float qu = (q == 1 || q == 2) ? 0.5f : 0.0f, qv = q >= 2 ? 0.5f : 0.0f;
+				const float c[4][2] = {{qu, qv}, {qu + 0.5f, qv}, {qu + 0.5f, qv + 0.5f}, {qu, qv + 0.5f}};
+				float p[4][3], uv[4][2], sh[4];
+				for (int k = 0; k < 4; ++k)
+				{
+					p[k][0] = i + c[k][0], p[k][1] = j + c[k][1], p[k][2] = z;
+					uv[k][0] = c[k][0], uv[k][1] = c[k][1];
+					rotateUV(uv[k][0], uv[k][1], Q.rot);
+					sh[k] = shadeAt(c[k][0], c[k][1]);
+				}
+				quad(builder, p, uv, sh);
+			}
+			// a pillar head on a wall with rims: the head over everything but the rims, a hair above the top
+			if (w.base == BASE_PILLAR && anyEdge && tex_piece[bv2::PIECE_TOP_PILLAR])
+			{
+				builder.bind(CMaterial(tex_piece[bv2::PIECE_TOP_PILLAR], CMaterial::BLEND_NONE, true));
+				const float RIM = 0.125f;
+				const float u0 = g.at(i - 1, j) < hh ? RIM : 0, u1 = g.at(i + 1, j) < hh ? 1 - RIM : 1;
+				const float v0 = g.at(i, j - 1) < hh ? RIM : 0, v1 = g.at(i, j + 1) < hh ? 1 - RIM : 1;
+				const float c[4][2] = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
+				float p[4][3], uv[4][2], sh[4];
+				for (int k = 0; k < 4; ++k)
+				{
+					p[k][0] = i + c[k][0], p[k][1] = j + c[k][1], p[k][2] = z + 0.004f;
+					uv[k][0] = c[k][0], uv[k][1] = c[k][1];
+					sh[k] = shadeAt(c[k][0], c[k][1]);
+				}
+				quad(builder, p, uv, sh);
+			}
+
+			// sides: base trim, the side repeated up the wall, top lip
+			for (int f = 0; f < 4; ++f)
+			{
+				const Face& F = w.faces[f];
+				if (!F.visible)
+					continue;
+				const float u0 = F.mirror ? 1.0f : 0.0f, u1 = F.mirror ? 0.0f : 1.0f;
+				const float z0 = (float)F.z0;
+				builder.bind(CMaterial(tex(bv2::PIECE_SIDE_PLAIN + F.piece, bv2::PIECE_SIDE_PLAIN), CMaterial::BLEND_NONE, true));
+				if (!trims)
+				{
+					faceBand(builder, f, i, j, z0, z, u0, u1, 0, z - z0, faceShade[f]);
+					continue;
+				}
+				faceBand(builder, f, i, j, z0 + TRIM, z - TRIM, u0, u1, TRIM, z - z0 - TRIM, faceShade[f]);
+				builder.bind(CMaterial(F.baseBuried ? tex(bv2::PIECE_TRIM_BASE_BURIED, bv2::PIECE_TRIM_BASE) : tex_piece[bv2::PIECE_TRIM_BASE],
+									   CMaterial::BLEND_NONE, true));
+				faceBand(builder, f, i, j, z0, z0 + TRIM, 0, 1, 0, 1, faceShade[f]);
+				builder.bind(CMaterial(F.lipWorn ? tex(bv2::PIECE_TRIM_LIP_WORN, bv2::PIECE_TRIM_LIP) : tex_piece[bv2::PIECE_TRIM_LIP],
+									   CMaterial::BLEND_NONE, true));
+				faceBand(builder, f, i, j, z - TRIM, z, 0, 1, 0, 1, faceShade[f]);
+			}
+		}
+
+	// wall decals last: blended over the opaque pieces, a hair off the face
+	if (!tex_piece[bv2::PIECE_WALL_DECALS])
+		return;
+	builder.bind(CMaterial(tex_piece[bv2::PIECE_WALL_DECALS], CMaterial::BLEND_ALPHA, true));
+	const float LIFT = 0.004f; // not OUT: a Windows header macro
+	for (int j = 0; j < g.h; ++j)
+		for (int i = 0; i < g.w; ++i)
+		{
+			if (!g.at(i, j))
+				continue;
+			const WallPick& w = picks[(size_t)j * g.w + i];
+			for (int f = 0; f < 4; ++f)
+			{
+				const Face& F = w.faces[f];
+				if (!F.visible)
+					continue;
+				const int cellsToDraw[2] = {F.grime ? WALL_DECAL_GRIME : -1, F.decal.cell};
+				const float levels[2] = {0, (float)F.decal.level};
+				for (int n = 0; n < 2; ++n)
+				{
+					if (cellsToDraw[n] < 0)
+						continue;
+					float a[2], b[2];
+					atlasUV(cellsToDraw[n], 0, 0, 0, a);
+					atlasUV(cellsToDraw[n], 0, 1, 1, b);
+					const float za = F.z0 + levels[n];
+					faceBand(builder, f, i, j, za, za + 1, a[0], b[0], a[1], b[1], faceShade[f], LIFT);
+				}
+			}
+		}
 }
 
 void Map::renderGround()

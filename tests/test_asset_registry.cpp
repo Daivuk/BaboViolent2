@@ -106,6 +106,15 @@ int main(int argc, char** argv)
 				std::printf("FAIL: theme texture %s is not in the manifest\n", id.c_str()), g_fail = 1;
 		}
 
+	// ROBO-292, ROBO-293: the map pieces of each look are manifest ids too (rows with source missing in the base pack)
+	for (const char* folder : bv2::LOOK_FOLDERS)
+		for (const char* piece : bv2::MAP_PIECES)
+		{
+			const std::string id = bv2::themeTextureId(folder, piece);
+			if (!bv2::assetKnown(id.c_str()))
+				std::printf("FAIL: map piece %s is not in the manifest\n", id.c_str()), g_fail = 1;
+		}
+
 	check(!bv2::assetKnown("models/NoSuchModel"), "an unknown id is known");
 	char* first = bv2::assetPath("models/NoSuchModel");
 	check(std::strcmp(first, "main/models/NoSuchModel") == 0, "an unknown id does not resolve to main/<id>");

@@ -86,6 +86,40 @@ namespace bv2
 	// The textures Map loads from a theme folder, in this order: floor, floor dirt, wall
 	const char* const THEME_TEXTURES[] = {"tex_floor", "tex_floor_dirt", "tex_wall_center"};
 
+	// Map pieces of a look (ROBO-291 art, ROBO-292 floor, ROBO-293 walls), in textures/themes/<look folder>/. Only
+	// the look folders have them; a look without floor_plate_0 or the wall pieces it needs draws the old textures.
+	enum MapPiece
+	{
+		PIECE_FLOOR_PLATE_0 = 0, // to PIECE_FLOOR_PLATE_0 + FLOOR_PLATE_COUNT - 1
+		PIECE_FLOOR_DECALS = 6,
+		PIECE_TOP_FILL_A,
+		PIECE_TOP_FILL_B,
+		PIECE_TOP_PILLAR,
+		PIECE_TOP_EDGE,
+		PIECE_TOP_CORNER_OUT,
+		PIECE_TOP_CORNER_IN,
+		PIECE_SIDE_PLAIN, // then in decor::SidePiece order
+		PIECE_SIDE_PANEL_A,
+		PIECE_SIDE_PANEL_B,
+		PIECE_SIDE_PILLAR,
+		PIECE_SIDE_CORNER,
+		PIECE_SIDE_END,
+		PIECE_TRIM_LIP,
+		PIECE_TRIM_LIP_WORN,
+		PIECE_TRIM_BASE,
+		PIECE_TRIM_BASE_BURIED,
+		PIECE_WALL_DECALS,
+		PIECE_COUNT
+	};
+	const int FLOOR_PLATE_COUNT = 6;
+	const char* const MAP_PIECES[PIECE_COUNT] = {"floor_plate_0", "floor_plate_1", "floor_plate_2", "floor_plate_3",
+												 "floor_plate_4", "floor_plate_5", "floor_decals", "wall_top_fill_a",
+												 "wall_top_fill_b", "wall_top_pillar", "wall_top_edge", "wall_top_corner_out",
+												 "wall_top_corner_in", "wall_side_plain", "wall_side_panel_a",
+												 "wall_side_panel_b", "wall_side_pillar", "wall_side_corner", "wall_side_end",
+												 "wall_trim_lip", "wall_trim_lip_worn", "wall_trim_base",
+												 "wall_trim_base_buried", "wall_decals"};
+
 	// Asset id of a theme texture: textures/themes/<look folder>/<texture>
 	inline std::string themeTextureId(const char* theme, const char* texture)
 	{

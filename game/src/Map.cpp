@@ -95,6 +95,9 @@ Map::Map(CString mapFilename, Game * _game, unsigned int font, bool editor, int 
 #ifndef CONSOLE
 	flagAnim = 0;
 	m_weather = 0;
+	for (unsigned int& t : tex_piece)
+		t = 0;
+	tex_floorAO = 0;
 
 	if (!isServer)
 	{
@@ -958,6 +961,7 @@ void Map::reloadTheme()
 			*textures[i] = dktCreateTextureFromFile(
 				bv2::assetPath(bv2::themeTextureId(oldFolder, bv2::THEME_TEXTURES[i]).c_str()), DKT_FILTER_BILINEAR);
 	}
+	loadMapPieces(lookFolder);
 	buildAll();
 }
 #endif
@@ -1000,13 +1004,14 @@ Map::~Map()
 		dktDeleteTexture(&tex_dirt);
 		dktDeleteTexture(&tex_wall);
 		dktDeleteTexture(&tex_bombMark);
-		
-	//	dktDeleteTexture(&tex_floor);
-	//	dktDeleteTexture(&tex_floor_dirt);
-	//	dktDeleteTexture(&tex_wall_bottom);
-	//	dktDeleteTexture(&tex_wall_center);
-	//	dktDeleteTexture(&tex_wall_up);
-	//	dktDeleteTexture(&tex_wall_top);
+		deleteMapPieces();
+
+		//	dktDeleteTexture(&tex_floor);
+		//	dktDeleteTexture(&tex_floor_dirt);
+		//	dktDeleteTexture(&tex_wall_bottom);
+		//	dktDeleteTexture(&tex_wall_center);
+		//	dktDeleteTexture(&tex_wall_up);
+		//	dktDeleteTexture(&tex_wall_top);
 
 		dkoDeleteModel(&dko_flag[0]);
 		dkoDeleteModel(&dko_flagPod[0]);

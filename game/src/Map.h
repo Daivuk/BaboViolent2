@@ -29,10 +29,12 @@
 #ifndef CONSOLE
 #include "CMeshBuilder.h"
 #include "CWeather.h"
+#	include "MapThemes.h"
+#	include "MapDecor.h"
 
-#define SHADOW_DETAIL 32
+#	define SHADOW_DETAIL 32
 
-#define THEME_START    0
+#	define THEME_START 0
 // Classic themes
 #define THEME_GRASS    (THEME_START +  0)
 #define THEME_SNOW     (THEME_START +  1)
@@ -182,6 +184,11 @@ public:
 	unsigned int tex_wall_top;
 	unsigned int tex_wall_both;
 
+	// ROBO-292, ROBO-293: the look's map pieces (0 where the look has no such file) and the baked floor contact shadow
+	unsigned int tex_piece[bv2::PIECE_COUNT];
+	unsigned int tex_floorAO;
+	std::vector<int> floorAOHeights; // the wall layout tex_floorAO was baked for (splat edits rebuild the floor often)
+
 	// La texture de la map (la meme en tant que tel !)
 	unsigned int texMap;
 	CVector2f texMapSize;
@@ -277,6 +284,18 @@ public:
 
 	//given 4 vertices, a brightness indicator, and the height of the wall side, builds the quad
 	void buildWallSide(CMeshBuilder& builder,float*,float*,float*,float*,float brightness,float h);
+
+	// ROBO-292, ROBO-293: the floor and walls from the look's map pieces; false when the look lacks the pieces they
+	// need (a pack without them), and the old floor or walls are built instead
+	bool hasFloorPieces() const;
+	bool hasWallPieces() const;
+	bv2::decor::Grid decorGrid() const;
+	void buildGroundPieces(CMeshBuilder& builder, bool splat);
+	void buildFloorAO(CMeshBuilder& builder, const bv2::decor::Grid& grid);
+	void bakeFloorAO(const bv2::decor::Grid& grid, int texelsPerCell, int width, int height);
+	void buildWallPieces(CMeshBuilder& builder);
+	void loadMapPieces(const char* lookFolder);
+	void deleteMapPieces();
 
 	void renderGround();
 	void renderShadow();

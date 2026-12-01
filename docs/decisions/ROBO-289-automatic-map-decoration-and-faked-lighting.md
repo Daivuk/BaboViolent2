@@ -1,6 +1,6 @@
 # ROBO-289: Map decoration is automatic with optional overrides; map lighting is faked without shaders
 
-- Status: Accepted
+- Status: Accepted (amended by [ROBO-292](ROBO-292-map-pieces-seeded-by-local-content.md): decision 1 hashes the 3 x 3 cells around a cell)
 - Date: 2026-11-28
 - Affects: [game/CONTEXT.md](../../game/CONTEXT.md) section Maps; `game/src/MapRender.cpp`, `game/src/Map.h` (`MAP_VERSION`), the editor; keeps [0003](0003-keep-opengl-2.1-then-sdl-gpu.md); rv2-docs ROBO-289 and its children ROBO-291 to ROBO-298 (owner grill 2026-11-28)
 

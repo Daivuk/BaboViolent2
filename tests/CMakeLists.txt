@@ -319,6 +319,12 @@ target_include_directories(test_map_themes PRIVATE ${CMAKE_SOURCE_DIR}/game/src)
 bv2_target_defaults(test_map_themes)
 add_test(NAME map_themes COMMAND test_map_themes)
 
+# ROBO-292, ROBO-293: map piece picks by neighbours and map seed
+add_executable(test_map_decor test_map_decor.cpp)
+target_include_directories(test_map_decor PRIVATE ${CMAKE_SOURCE_DIR}/game/src)
+bv2_target_defaults(test_map_decor)
+add_test(NAME map_decor COMMAND test_map_decor)
+
 # ROBO-258: skin names, bot faces, picker order and the team mask recolour
 add_executable(test_skins test_skins.cpp)
 target_include_directories(test_skins PRIVATE ${CMAKE_SOURCE_DIR}/game/src)
