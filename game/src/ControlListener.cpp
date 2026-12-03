@@ -18,9 +18,8 @@
 
 #ifndef CONSOLE
 #include "ControlListener.h"
-#include "Zeven.h"
-
-
+#	include "UiGrid.h"
+#	include "Zeven.h"
 
 //
 // Constructeur
@@ -66,11 +65,11 @@ void ControlListener::updateMenu(float delay)
 //
 void ControlListener::renderMenu()
 {
-	dkglPushOrtho(800,600);
-		glPushAttrib(GL_ENABLE_BIT);
-			glEnable(GL_BLEND);
-			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-		/*	glBegin(GL_QUADS);
+	ui::pushOrtho(ui::ANCHOR_CENTRE);
+	glPushAttrib(GL_ENABLE_BIT);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	/*	glBegin(GL_QUADS);
 				glColor4f(0,0,0,1);
 				glVertex2f(0,0);
 				glColor4f(0,0,0,0);
@@ -96,17 +95,19 @@ void ControlListener::renderMenu()
 				glVertex2f(400,600);
 				glVertex2f(400,0);
 			glEnd();*/
-			glBegin(GL_QUADS);
-				glColor4f(0,0,0,.5f);
-				glVertex2f(0,0);
-				glVertex2f(0,600);
-				glVertex2f(800,600);
-				glVertex2f(800,0);
-			glEnd();
-			for (int i=0;i<(int)m_controls.size();m_controls[i++]->render());
-			renderUnique();
-		glPopAttrib();
-	dkglPopOrtho();
+	glBegin(GL_QUADS); // dim layer over the whole grid
+	const float l = -ui::shift(ui::ANCHOR_CENTRE), r = ui::gridWidth() + l;
+	glColor4f(0, 0, 0, .5f);
+	glVertex2f(l, 0);
+	glVertex2f(l, 600);
+	glVertex2f(r, 600);
+	glVertex2f(r, 0);
+	glEnd();
+	for (int i = 0; i < (int)m_controls.size(); m_controls[i++]->render())
+		;
+	renderUnique();
+	glPopAttrib();
+	ui::popOrtho();
 }
 
 

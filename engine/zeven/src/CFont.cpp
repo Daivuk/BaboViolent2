@@ -231,8 +231,12 @@ int CFont::loadTTFFile(char* ttfFile)
 	bv2::BakedFont baked;
 	if (!bv2::bakeTtfFile(ttfFile, 64, baked))
 		return 0;
-	textureID = dktCreateEmptyTexture(baked.atlasSize, baked.atlasSize, 4, DKT_FILTER_BILINEAR);
-	dktCreateTextureFromBuffer(&textureID, baked.rgba.data(), baked.atlasSize, baked.atlasSize, 4, DKT_FILTER_BILINEAR);
+	// ROBO-305: trilinear with a slight sharpening bias, so 14 to 24 px text blends two mip levels instead of snapping
+	// to a soft one
+	textureID = dktCreateEmptyTexture(baked.atlasSize, baked.atlasSize, 4, DKT_FILTER_TRILINEAR);
+	dktCreateTextureFromBuffer(&textureID, baked.rgba.data(), baked.atlasSize, baked.atlasSize, 4, DKT_FILTER_TRILINEAR);
+	glBindTexture(GL_TEXTURE_2D, textureID);
+	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, -0.5f);
 	fntFont = false;
 	for (int c = 0; c < 256; ++c)
 	{

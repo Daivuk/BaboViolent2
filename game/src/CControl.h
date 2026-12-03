@@ -158,6 +158,8 @@ public:
 
 	std::vector<CControl *> m_radios;
 
+	int anchor; // ui::Anchor of a top-level control (ROBO-305); children follow their parent
+
 public:
 	CControl();
 	CControl(

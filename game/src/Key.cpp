@@ -17,6 +17,7 @@
 */
 
 #include "AssetRegistry.h"
+#include "UiGrid.h"
 
 #ifndef CONSOLE
 #include "Key.h"
@@ -80,12 +81,8 @@ void Key::update(float delay)
 	}
 
 	// On check si la souri est dans notre Rectangle
-	CVector2i mousePos = dkwGetCursorPos_main();
-	CVector2i res = dkwGetResolution();
-
-	// Il faut maintenant ajuster la mousePos dans notre 800x600
-	mousePos[0] = (int)((float)mousePos[0] / (float)res[0] * 800.0f);
-	mousePos[1] = (int)((float)mousePos[1] / (float)res[1] * 600.0f);
+	// The in-match menu is an 800 wide layout centred on the grid (ROBO-305)
+	CVector2i mousePos(ui::cursorX() - (int)ui::shift(ui::ANCHOR_CENTRE), ui::cursorY());
 
 	// On check si on ne doit pas attendre pour une touche
 	if (m_isWaitingForKey)

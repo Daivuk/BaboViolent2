@@ -44,7 +44,7 @@ namespace bv2
 			lowerAdvance += (float)advance * scaleY / (float)lineHeight / 26.0f;
 		}
 		const float scaleX = lowerAdvance > BV2_LOWERCASE_ADVANCE ? scaleY * BV2_LOWERCASE_ADVANCE / lowerAdvance : scaleY;
-		const int pad = 2;
+		const int pad = 8; // empty texels between cells, so mip levels down to 1/4 size do not bleed (ROBO-305)
 		int codepoint[256] = {}; // what each font byte bakes, looked up once
 		for (int b = FONT_FIRST_BYTE; b < FONT_FIRST_BYTE + FONT_BYTE_COUNT; ++b)
 			codepoint[b] = bakedCodepoint(info, b);

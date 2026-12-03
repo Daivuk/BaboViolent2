@@ -17,6 +17,7 @@
 */
 
 #include "ViewGeometry.h"
+#include "UiGrid.h"
 #ifndef CONSOLE
 #include "Client.h"
 #include "KeyManager.h"
@@ -58,49 +59,50 @@ void Client::render(float & alphaScope)
 	if (isConnected) game->render();
 
 	// LE SNIPER SCOPE
-	CVector2i cursor = dkwGetCursorPos_main();
-	int xM = (int)(((float)cursor[0]/(float)res[0])*800.0f);
-	int yM = (int)(((float)cursor[1]/(float)res[1])*600.0f);
-	dkglPushOrtho(800,600);
-		glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-			glEnable(GL_BLEND);
-			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	// HUD on the grid (ROBO-305): the 800 wide layout centred, gridL..gridR the whole grid in its units
+	const float gridL = -ui::shift(ui::ANCHOR_CENTRE), gridR = ui::gridWidth() + gridL;
+	int xM = ui::cursorX() + (int)gridL;
+	int yM = ui::cursorY();
+	ui::pushOrtho(ui::ANCHOR_CENTRE);
+	glPushAttrib((GLbitfield)GL_ENABLE_BIT | (GLbitfield)GL_CURRENT_BIT);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-			//--- Sniper scope!!
-			if (game->thisPlayer && game->thisPlayer->status == PLAYER_STATUS_ALIVE)
+	//--- Sniper scope!!
+	if (game->thisPlayer && game->thisPlayer->status == PLAYER_STATUS_ALIVE)
+	{
+		if (game->thisPlayer->weapon && game->thisPlayer->weapon->weaponID == WEAPON_SNIPER)
+		{
+			if (game->map && game->map->camPos[2] > 8)
 			{
-				if (game->thisPlayer->weapon && game->thisPlayer->weapon->weaponID == WEAPON_SNIPER)
+				alphaScope = 10 - (game->map->camPos[2] - 2);
+				alphaScope = (alphaScope > 0) ? 1 - (alphaScope / 2) : 1;
+				glColor4f(0, 0, 0, alphaScope);
+				if (!(menuManager.root && menuManager.root->visible) && !showMenu)
 				{
-					if (game->map && game->map->camPos[2] > 8)
-					{
-						alphaScope = 10 - (game->map->camPos[2]-2);
-						alphaScope = (alphaScope > 0)? 1-(alphaScope/2) : 1;
-						glColor4f(0,0,0,alphaScope);
-						if (!(menuManager.root && menuManager.root->visible) && !showMenu)
-						{
-							// render the scope view
-							renderTexturedQuad(xM-128,yM-128,256,256,gameVar.tex_sniperScope);
-							renderTexturedQuad(0,0,800,yM-128,0);
-							renderTexturedQuad(0,yM+128,800,600-(yM+128),0);
-							renderTexturedQuad(0,yM-128,xM-128,256,0);
-							renderTexturedQuad(xM+128,yM-128,800-(xM+128),256,0);
-						}
-						else
-						{
-							// render black background in the menu
-							renderTexturedQuad(0,0,800,600,0);
-						}
-					}
+					// render the scope view
+					renderTexturedQuad(xM - 128, yM - 128, 256, 256, gameVar.tex_sniperScope);
+					renderTexturedQuad((int)gridL, 0, (int)(gridR - gridL), yM - 128, 0);
+					renderTexturedQuad((int)gridL, yM + 128, (int)(gridR - gridL), 600 - (yM + 128), 0);
+					renderTexturedQuad((int)gridL, yM - 128, (int)((float)(xM - 128) - gridL), 256, 0);
+					renderTexturedQuad(xM + 128, yM - 128, (int)(gridR - (float)(xM + 128)), 256, 0);
+				}
+				else
+				{
+					// render black background in the menu
+					renderTexturedQuad((int)gridL, 0, (int)(gridR - gridL), 600, 0);
 				}
 			}
+		}
+	}
 
 		glPopAttrib();
-	dkglPopOrtho();
+		ui::popOrtho();
 
-	// Si on doit spawner on marque dans combient de temps
-	if (game->thisPlayer)
-	{
-		dkglPushOrtho(800, 600);
+		// Si on doit spawner on marque dans combient de temps
+		if (game->thisPlayer)
+		{
+			ui::pushOrtho(ui::ANCHOR_CENTRE);
 			glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
 				glEnable(GL_TEXTURE_2D);
 				glEnable(GL_BLEND);
@@ -113,14 +115,14 @@ void Client::render(float & alphaScope)
 					glBindTexture(GL_TEXTURE_2D, tex_screenHit);
 					glBegin(GL_QUADS);
 						glTexCoord2i(0,1);
-						glVertex2i(0,0);
+						glVertex2f(gridL, 0);
 						glTexCoord2i(0,0);
-						glVertex2i(0,600);
+						glVertex2f(gridL, 600);
 						glTexCoord2i(1,0);
-						glVertex2i(800,600);
+						glVertex2f(gridR, 600);
 						glTexCoord2i(1,1);
-						glVertex2i(800,0);
-					glEnd();
+						glVertex2f(gridR, 0);
+						glEnd();
 				}
 
 				#ifdef RENDER_LAYER_TOGGLE
@@ -252,6 +254,10 @@ void Client::render(float & alphaScope)
 
 					glDisable(GL_TEXTURE_2D);
 
+					// Health, heat and counters sit at the right edge (ROBO-305)
+					glPushMatrix();
+					glTranslatef(ui::shift(ui::ANCHOR_RIGHT) - ui::shift(ui::ANCHOR_CENTRE), 0, 0);
+
 					// On affiche sa vie à droite
 					glBegin(GL_QUADS);
 						glColor3f(1,1,1);
@@ -365,8 +371,8 @@ void Client::render(float & alphaScope)
 					}
 
 					// Le nb de balle de shotgun quil lui reste
-					if ( (game->thisPlayer->weapon->weaponID == WEAPON_SHOTGUN) &&
-						(gameVar.sv_enableShotgunReload == true) )
+					if (game->thisPlayer->weapon && (game->thisPlayer->weapon->weaponID == WEAPON_SHOTGUN) &&
+						(gameVar.sv_enableShotgunReload == true))
 					{
 						glEnable(GL_TEXTURE_2D);
 						glBindTexture(GL_TEXTURE_2D, tex_shotgunLeft);
@@ -387,6 +393,7 @@ void Client::render(float & alphaScope)
 							glPopMatrix();
 						printCenterText(686+32, 422+32-16, 32, CString("%i", 6 - game->thisPlayer->weapon->shotInc));
 					}
+					glPopMatrix();
 				}
 				else if ((
 					game->thisPlayer->teamID == PLAYER_TEAM_BLUE || 
@@ -409,12 +416,13 @@ void Client::render(float & alphaScope)
 				printCenterText(200,124,20,CString("Flag attempts: %d", game->thisPlayer->flagAttempts));*/
 
 			glPopAttrib();
-		dkglPopOrtho();
+			ui::popOrtho();
 
-		if(gameVar.r_widescreen > 1) res[0] = static_cast<int>(res[1]*1.333f);
-		if (gameVar.r_showLatency)
-		{
-			dkglPushOrtho((float)res[0], (float)res[1]);
+			if (gameVar.r_widescreen > 1)
+				res[0] = static_cast<int>((float)res[1] * 1.333f);
+			if (gameVar.r_showLatency)
+			{
+				dkglPushOrtho((float)res[0], (float)res[1]);
 				glPushAttrib(GL_LINE_BIT | GL_ENABLE_BIT | GL_CURRENT_BIT);
 					glEnable(GL_BLEND);
 					float left = res[0] - (float)(PING_LOG_SIZE) - 15;
@@ -473,7 +481,7 @@ void Client::render(float & alphaScope)
 					printLeftText(left, bottom + 5, 20, CString("Ang. ping: %d", game->thisPlayer->avgPing));*/
 				glPopAttrib();
 			dkglPopOrtho();
-		}
+			}
 
 		// On render les chat message par dessus le jeu
 		dkglPushOrtho((float)res[0], (float)res[1]);
@@ -614,32 +622,34 @@ void Client::render(float & alphaScope)
 
 			if (blink < .25f)
 			{
-				dkglPushOrtho(800,600);
-					glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-						glEnable(GL_BLEND);
-						glColor3f(1,1,1);
-						glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-						switch (game->roundState)
-						{
-						case GAME_PLAYING: break;
-						case GAME_BLUE_WIN:
-							printCenterText(475, 5, 64, gameVar.lang_blueTeamWin);
-							break;
-						case GAME_RED_WIN:
-							printCenterText(475, 5, 64, gameVar.lang_redTeamWin);
-							break;
-						case GAME_DRAW:
-							printCenterText(475, 5, 64, gameVar.lang_roundDraw);
-							break;
-						case GAME_MAP_CHANGE:
-							printCenterText(475, 5, 64, gameVar.lang_changingMap);
-							break;
-						}
+				ui::pushOrtho(ui::ANCHOR_CENTRE);
+				glPushAttrib((GLbitfield)GL_ENABLE_BIT | (GLbitfield)GL_CURRENT_BIT);
+				glEnable(GL_BLEND);
+				glColor3f(1, 1, 1);
+				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+				switch (game->roundState)
+				{
+					default:
+					case GAME_PLAYING:
+						break;
+					case GAME_BLUE_WIN:
+						printCenterText(475, 5, 64, gameVar.lang_blueTeamWin);
+						break;
+					case GAME_RED_WIN:
+						printCenterText(475, 5, 64, gameVar.lang_redTeamWin);
+						break;
+					case GAME_DRAW:
+						printCenterText(475, 5, 64, gameVar.lang_roundDraw);
+						break;
+					case GAME_MAP_CHANGE:
+						printCenterText(475, 5, 64, gameVar.lang_changingMap);
+						break;
+				}
 					glPopAttrib();
-				dkglPopOrtho();
+					ui::popOrtho();
 			}
 		}
-	}
+		}
 
 	// On render le menu si c'est le cas
 	if (showMenu && isConnected)
@@ -649,57 +659,60 @@ void Client::render(float & alphaScope)
 	//	if (clientRoot) clientRoot->render();
 	
 	//	renderMenu();
-		dkglPushOrtho(800,600);
-			glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-				glEnable(GL_BLEND);
-				glColor3f(1,1,1);
-				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		ui::pushOrtho(ui::ANCHOR_LEFT); // the squares follow the controls, the titles are centred
+		glPushAttrib((GLbitfield)GL_ENABLE_BIT | (GLbitfield)GL_CURRENT_BIT);
+		glEnable(GL_BLEND);
+		glColor3f(1, 1, 1);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-				//--- Square around the choosen gun
-				glPolygonMode(GL_FRONT, GL_LINE);
-				glLineWidth(2);
-				glColor3f(0,1,0);
-				glBegin(GL_QUADS);
-					glVertex2i(currentGun->pos[0] - 5, currentGun->pos[1] - 5);
-					glVertex2i(currentGun->pos[0] - 5, currentGun->pos[1] + currentGun->size[1] + 5);
-					glVertex2i(currentGun->pos[0] + currentGun->size[0] + 5, currentGun->pos[1] + currentGun->size[1] + 5);
-					glVertex2i(currentGun->pos[0] + currentGun->size[0] + 5, currentGun->pos[1] - 5);
-				glEnd();
-				glBegin(GL_QUADS);
-					glVertex2i(currentMelee->pos[0] - 5, currentMelee->pos[1] - 5);
-					glVertex2i(currentMelee->pos[0] - 5, currentMelee->pos[1] + currentMelee->size[1] + 5);
-					glVertex2i(currentMelee->pos[0] + currentMelee->size[0] + 5, currentMelee->pos[1] + currentMelee->size[1] + 5);
-					glVertex2i(currentMelee->pos[0] + currentMelee->size[0] + 5, currentMelee->pos[1] - 5);
-				glEnd();
-				glPolygonMode(GL_FRONT, GL_FILL);
-				glColor3f(1,1,1);
+		//--- Square around the choosen gun
+		glPolygonMode(GL_FRONT, GL_LINE);
+		glLineWidth(2);
+		glColor3f(0, 1, 0);
+		glBegin(GL_QUADS);
+		glVertex2i(currentGun->pos[0] - 5, currentGun->pos[1] - 5);
+		glVertex2i(currentGun->pos[0] - 5, currentGun->pos[1] + currentGun->size[1] + 5);
+		glVertex2i(currentGun->pos[0] + currentGun->size[0] + 5, currentGun->pos[1] + currentGun->size[1] + 5);
+		glVertex2i(currentGun->pos[0] + currentGun->size[0] + 5, currentGun->pos[1] - 5);
+		glEnd();
+		glBegin(GL_QUADS);
+		glVertex2i(currentMelee->pos[0] - 5, currentMelee->pos[1] - 5);
+		glVertex2i(currentMelee->pos[0] - 5, currentMelee->pos[1] + currentMelee->size[1] + 5);
+		glVertex2i(currentMelee->pos[0] + currentMelee->size[0] + 5, currentMelee->pos[1] + currentMelee->size[1] + 5);
+		glVertex2i(currentMelee->pos[0] + currentMelee->size[0] + 5, currentMelee->pos[1] - 5);
+		glEnd();
+		glPolygonMode(GL_FRONT, GL_FILL);
+		glColor3f(1, 1, 1);
+		glTranslatef(ui::shift(ui::ANCHOR_CENTRE), 0, 0);
 
-				printCenterText(400, 5+48, 32, gameVar.sv_gameName);
-				switch (game->gameType)
-				{
-				case GAME_TYPE_DM:
-					printCenterText(400, 5, 64, gameVar.lang_deathmatchC);
-					printCenterText(400, 5+88, 32, gameVar.lang_deathmatchD);
-					break;
-				case GAME_TYPE_TDM:
-					printCenterText(400, 5, 64, gameVar.lang_teamDeathmatchC);
-					printCenterText(400, 5+88, 32, gameVar.lang_teamDeathmatchD);
-					break;
-				case GAME_TYPE_CTF:
-					printCenterText(400, 5, 64, gameVar.lang_captureTheFlagC);
-					printCenterText(400, 5+88, 32, gameVar.lang_captureTheFlagD);
-					break;
-				case GAME_TYPE_SND:
-					printCenterText(400, 5, 64, gameVar.lang_championC);
-					printCenterText(400, 5+88, 32, gameVar.lang_championD);
-					break;
-				}
+		printCenterText(400, 5 + 48, 32, gameVar.sv_gameName);
+		switch (game->gameType)
+		{
+			case GAME_TYPE_DM:
+				printCenterText(400, 5, 64, gameVar.lang_deathmatchC);
+				printCenterText(400, 5 + 88, 32, gameVar.lang_deathmatchD);
+				break;
+			case GAME_TYPE_TDM:
+				printCenterText(400, 5, 64, gameVar.lang_teamDeathmatchC);
+				printCenterText(400, 5 + 88, 32, gameVar.lang_teamDeathmatchD);
+				break;
+			case GAME_TYPE_CTF:
+				printCenterText(400, 5, 64, gameVar.lang_captureTheFlagC);
+				printCenterText(400, 5 + 88, 32, gameVar.lang_captureTheFlagD);
+				break;
+			case GAME_TYPE_SND:
+				printCenterText(400, 5, 64, gameVar.lang_championC);
+				printCenterText(400, 5 + 88, 32, gameVar.lang_championD);
+				break;
+			default:
+				break;
+		}
 				CString mapInfo (game->map->mapName);
 				if(game->map->author_name.len() > 0)
 					mapInfo.set("%s created by %s", game->map->mapName.s, game->map->author_name.s);
 				printCenterText(400, 5+64, 32, mapInfo);
 			glPopAttrib();
-		dkglPopOrtho();
+			ui::popOrtho();
 	}
 	else
 	{
@@ -717,28 +730,30 @@ void Client::render(float & alphaScope)
 //	CVector2i cursor = dkwGetCursorPos_main();
 //	int xM = (int)(((float)cursor[0]/(float)res[0])*800.0f);
 //	int yM = (int)(((float)cursor[1]/(float)res[1])*600.0f);
-	dkglPushOrtho(800,600);
-		glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-			glEnable(GL_BLEND);
-			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-			glColor4f(1,.2f,.2f, hitIndicator);
-			renderTexturedQuad(xM-16,yM-16,32,32,tex_crossHit);			
-		glPopAttrib();
-	dkglPopOrtho();
+	ui::pushOrtho(ui::ANCHOR_CENTRE);
+	glPushAttrib((GLbitfield)GL_ENABLE_BIT | (GLbitfield)GL_CURRENT_BIT);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glColor4f(1, .2f, .2f, hitIndicator);
+	renderTexturedQuad(xM - 16, yM - 16, 32, 32, tex_crossHit);
+	glPopAttrib();
+	ui::popOrtho();
 
 	// On se connecte
 	if (!isConnected)
 	{
-		dkglPushOrtho(800,600);
-			glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-				glEnable(GL_BLEND);
-				glColor3f(1,1,1);
-				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-				if (blink > .25f) printCenterText(400, 300-32, 64, gameVar.lang_connectingC);
-				printCenterText(400, 332, 48, gameVar.lang_pressF10ToCancel);
-				if (dkiGetState(DIK_F10) == DKI_DOWN) console->sendCommand("disconnect");
-			glPopAttrib();
-		dkglPopOrtho();
+		ui::pushOrtho(ui::ANCHOR_CENTRE);
+		glPushAttrib((GLbitfield)GL_ENABLE_BIT | (GLbitfield)GL_CURRENT_BIT);
+		glEnable(GL_BLEND);
+		glColor3f(1, 1, 1);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		if (blink > .25f)
+			printCenterText(400, 300 - 32, 64, gameVar.lang_connectingC);
+		printCenterText(400, 332, 48, gameVar.lang_pressF10ToCancel);
+		if (dkiGetState(DIK_F10) == DKI_DOWN)
+			console->sendCommand("disconnect");
+		glPopAttrib();
+		ui::popOrtho();
 	}
 }
 

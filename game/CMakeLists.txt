@@ -63,6 +63,7 @@ set(BV2_GAME_SOURCES
   src/GameVar.cpp
   src/Helper.cpp
   src/IntroScreen.cpp
+  src/UiGrid.cpp
   src/Key.cpp
   src/KeyManager.cpp
   src/Label.cpp

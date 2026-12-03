@@ -27,9 +27,7 @@
 #include "CMenuManager.h"
 #include "KeyManager.h"
 #include "GameVar.h"
-
-
-
+#	include "UiGrid.h"
 
 CControl::CControl()
 {
@@ -78,6 +76,7 @@ CControl::CControl()
 	spinU = 0;
 	spinD = 0;
 	check = false;
+	anchor = ui::ANCHOR_CENTRE;
 	superPanel = false;
 	slider = false;
 	noFrame = false;
@@ -144,6 +143,7 @@ CControl::CControl(CControl * in_parent,
 	spinD = 0;
 	superPanel = false;
 	check = false;
+	anchor = ui::ANCHOR_CENTRE;
 	slider = false;
 	selectedIndex = 0;
 	visible = true;
@@ -413,7 +413,7 @@ void CControl::update(float delay)
 	else
 	{
 		pos = localPos;
-	//	pos = pos;
+		pos[0] += (int)ui::shift((ui::Anchor)anchor); // a top-level control sits at its anchor (ROBO-305)
 	}
 
 	if (!visible) return;
@@ -792,22 +792,7 @@ void CControl::render()
 	glPushAttrib(GL_SCISSOR_BIT | GL_ENABLE_BIT | GL_CURRENT_BIT);
 	glEnable(GL_SCISSOR_TEST);
 
-
-	CVector2i	res = dkwGetResolution();
-	float		offset = 0;
-
-	if(gameVar.r_widescreen > 1)
-	{
-		offset = (float)res[0];
-		res[0] = (int)(res[1]*1.333f);
-		offset = (offset - res[0])/2;	
-	}
-
-	glScissor(
-		(GLint)((((float)Rect[0]/800.0f) * (float)res[0]) + offset), 
-		res[1] - (int)(((float)(Rect[1])/600.0f) * (float)res[1]) - (int)(((float)Rect[3]/600.0f) * (float)res[1] + 1),
-		(int)(((float)Rect[2]/800.0f) * (float)res[0]), 
-		(int)(((float)Rect[3]/600.0f) * (float)res[1] + 1));
+	ui::scissor((float)Rect[0], (float)Rect[1], (float)Rect[2], (float)Rect[3]);
 
 	CVector2i offsetText;
 

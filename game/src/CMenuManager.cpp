@@ -22,6 +22,7 @@
 #include "CMenuManager.h"
 #include "Helper.h"
 #include "Scene.h"
+#	include "UiGrid.h"
 
 CMenuManager menuManager;
 extern Scene *scene;
@@ -47,15 +48,10 @@ CMenuManager::~CMenuManager()
 void CMenuManager::update(float delay, CControl * toUpdate)
 {
 	hoveringControl = 0;
-	CVector2i res = dkwGetResolution();
-	mousePos = dkwGetCursorPos_main();
+	mousePos.set(ui::cursorX(), ui::cursorY()); // grid units (ROBO-305)
 
-	//--- On criss la mouse pos sur 800x600
-	mousePos[0] = (int)(((float)mousePos[0] / (float)res[0]) * 800.0f);
-	mousePos[1] = (int)(((float)mousePos[1] / (float)res[1]) * 600.0f);
-
-//	if (dialogs.empty() == false)
-//		return;
+	//	if (dialogs.empty() == false)
+	//		return;
 
 	if (toUpdate)
 	{
@@ -72,12 +68,7 @@ void CMenuManager::updateDialogs(float delay)
 	if (dialogs.empty())
 		return;
 	hoveringControl = 0;
-	CVector2i res = dkwGetResolution();
-	mousePos = dkwGetCursorPos_main();
-
-	//--- On criss la mouse pos sur 800x600
-	mousePos[0] = (int)(((float)mousePos[0] / (float)res[0]) * 800.0f);
-	mousePos[1] = (int)(((float)mousePos[1] / (float)res[1]) * 600.0f);
+	mousePos.set(ui::cursorX(), ui::cursorY()); // grid units (ROBO-305)
 
 	/*while (dialogs.empty() == false)
 	{
@@ -136,15 +127,17 @@ void CMenuManager::render(CControl * toRender)
 	CVector2i res = dkwGetResolution();
 	if(gameVar.r_widescreen > 1) res[0] = static_cast<int>(res[1]*1.333f);
 
-	dkglPushOrtho(800, 600);
-		glPushAttrib(GL_ENABLE_BIT);
-			glDisable(GL_DEPTH_TEST);
-			glEnable(GL_BLEND);
-			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-			if (toRender) toRender->render();
-			else if (root) root->render();
-		glPopAttrib();
-	dkglPopOrtho();
+	ui::pushOrtho(ui::ANCHOR_LEFT); // controls carry their anchor in pos
+	glPushAttrib(GL_ENABLE_BIT);
+	glDisable(GL_DEPTH_TEST);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	if (toRender)
+		toRender->render();
+	else if (root)
+		root->render();
+	glPopAttrib();
+	ui::popOrtho();
 
 	//--- Head games logo bottom right // Temporarly disabled until 2.07
 	/*dkglPushOrtho(800, 600);
@@ -179,17 +172,17 @@ void CMenuManager::renderDialogs()
 		CVector2i res = dkwGetResolution();
 		if(gameVar.r_widescreen > 1) res[0] = static_cast<int>(res[1]*1.333f);
 
-		dkglPushOrtho(800, 600);
-			glPushAttrib(GL_ENABLE_BIT);
-				glDisable(GL_DEPTH_TEST);
-				glEnable(GL_BLEND);
-				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-				//for (int i = dialogs.c.size() - 1; i >= 0; i--)
-				//	dialogs.c.at(i)->render();
-			//	dialogs.top()->render(); // [dsl] Changed that to vector.. Wasn't used as a stack wasn't compiling on 2008...
-				dialogs.back()->render();
-			glPopAttrib();
-		dkglPopOrtho();
+		ui::pushOrtho(ui::ANCHOR_LEFT);
+		glPushAttrib(GL_ENABLE_BIT);
+		glDisable(GL_DEPTH_TEST);
+		glEnable(GL_BLEND);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		//for (int i = dialogs.c.size() - 1; i >= 0; i--)
+		//	dialogs.c.at(i)->render();
+		//	dialogs.top()->render(); // [dsl] Changed that to vector.. Wasn't used as a stack wasn't compiling on 2008...
+		dialogs.back()->render();
+		glPopAttrib();
+		ui::popOrtho();
 
 		renderTooltip(hoveringControl, res);
 	}

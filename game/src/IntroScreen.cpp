@@ -18,11 +18,10 @@
 
 #ifndef CONSOLE
 #include "IntroScreen.h"
-#include "GameVar.h"
-#include "Helper.h"
-#include "ViewGeometry.h"
-
-
+#	include "UiGrid.h"
+#	include "GameVar.h"
+#	include "Helper.h"
+#	include "ViewGeometry.h"
 
 //
 // Constructeur
@@ -57,15 +56,15 @@ void IntroScreen::render()
 
 void IntroScreen::renderLoading(unsigned int font, float brightness)
 {
-	dkglPushOrtho(800, 600);
-		glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-			glEnable(GL_BLEND);
-			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-			dkfBindFont(font);
-			glColor3f(brightness, brightness, brightness);
-			printCenterText(400, 268, 64, CString("LOADING"));
-		glPopAttrib();
-	dkglPopOrtho();
+	ui::pushOrtho(ui::ANCHOR_CENTRE);
+	glPushAttrib((GLbitfield)GL_ENABLE_BIT | (GLbitfield)GL_CURRENT_BIT);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	dkfBindFont(font);
+	glColor3f(brightness, brightness, brightness);
+	printCenterText(400, 268, 64, CString("LOADING"));
+	glPopAttrib();
+	ui::popOrtho();
 }
 
 

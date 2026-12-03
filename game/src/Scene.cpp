@@ -20,6 +20,7 @@
 #include "AssetRegistry.h"
 #include "Paths.h"
 #include "Scene.h"
+#include "UiGrid.h"
 #include "Console.h"
 #include "GameVar.h"
 #include "Helper.h"
@@ -320,20 +321,19 @@ void Scene::render()
 		console->render();
 
 		// Non, le curseur sur TOUUTEEE
-		CVector2i cursor = dkwGetCursorPos_main();
-		int xM = (int)(((float)cursor[0]/(float)res[0])*800.0f);
-		int yM = (int)(((float)cursor[1]/(float)res[1])*600.0f);
-		dkglPushOrtho(800,600);
-			glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-				glEnable(GL_BLEND);
-				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		int xM = ui::cursorX();
+		int yM = ui::cursorY();
+		ui::pushOrtho(ui::ANCHOR_LEFT);
+		glPushAttrib((GLbitfield)GL_ENABLE_BIT | (GLbitfield)GL_CURRENT_BIT);
+		glEnable(GL_BLEND);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-				if (menuManager.root)
-				if (!menuManager.root->visible && client)
+		if (menuManager.root)
+			if (!menuManager.root->visible && client)
+			{
+				if (client->showMenu)
 				{
-					if (client->showMenu)
-					{
-						glColor3f(1,1,1);
+					glColor3f(1, 1, 1);
 					//	glColor3f(1,1,.6f);
 						renderTexturedQuad(xM,yM,32,32,tex_menuCursor);
 					}
@@ -345,7 +345,7 @@ void Scene::render()
 						glColor4f(1,1,1,1-alphaScope);
 						renderTexturedQuad(xM-16,yM-16,32,32,tex_crosshair);
 					}
-				}
+			}
 				else
 				{
 					glColor3f(1,1,1);
@@ -353,7 +353,7 @@ void Scene::render()
 					renderTexturedQuad(xM,yM,32,32,tex_menuCursor);
 				}
 			glPopAttrib();
-		dkglPopOrtho();
+			ui::popOrtho();
 	}
 }
 #endif

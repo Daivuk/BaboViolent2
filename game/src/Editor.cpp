@@ -18,11 +18,12 @@
 
 #ifndef CONSOLE
 #include "Paths.h"
-#include "Editor.h"
-#include "Console.h"
-#include "CMenuManager.h"
-#include "FileIO.h"
-#include "Game.h"
+#	include "UiGrid.h"
+#	include "Editor.h"
+#	include "Console.h"
+#	include "CMenuManager.h"
+#	include "FileIO.h"
+#	include "Game.h"
 #	include "MapThemes.h"
 #	include <algorithm>
 #	include <memory>
@@ -502,14 +503,14 @@ void Editor2::render()
 
 			// Render cursor position
 			glClear(GL_DEPTH_BUFFER_BIT);
-			dkglPushOrtho(800, 600);
-				glPushAttrib(GL_ENABLE_BIT);
-					glDisable(GL_DEPTH_TEST);
-					glEnable(GL_BLEND);
-					glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-					printRightText(796, 564, 32, CString("(%d; %d)", cellCursor[0], cellCursor[1]));
-				glPopAttrib();
-			dkglPopOrtho();
+			ui::pushOrtho(ui::ANCHOR_RIGHT);
+			glPushAttrib(GL_ENABLE_BIT);
+			glDisable(GL_DEPTH_TEST);
+			glEnable(GL_BLEND);
+			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+			printRightText(796, 564, 32, CString("(%d; %d)", cellCursor[0], cellCursor[1]));
+			glPopAttrib();
+			ui::popOrtho();
 		}
 	}
 
@@ -523,46 +524,46 @@ void Editor2::render()
 
 void Editor2::renderMiniMap()
 {
-	CVector2i res(800,600);// = dkwGetResolution();
-	dkglPushOrtho((float)res[0], (float)res[1]);
-		glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-			glEnable(GL_BLEND);
-			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-			glEnable(GL_TEXTURE_2D);
-			glDisable(GL_CULL_FACE);
-			glBindTexture(GL_TEXTURE_2D, map->texMap);
-			glPushMatrix();
-				float scalar = 128.0f / (float)max(map->size[0], map->size[1]);
-				glTranslatef(20, (float)res[1]-20,0);
-				glScalef(scalar,-scalar,scalar); // Invert the Y axis
-				glBegin(GL_QUADS);
-					glColor4f(1,1,1,.5f);
-					glTexCoord2f(0.0f, map->texMapSize[1]);
-					glVertex2i(0, map->size[1]);
-					glTexCoord2f(0.0f, 0.0f);
-					glVertex2i(0, 0);
-					glTexCoord2f(map->texMapSize[0], 0.0f);
-					glVertex2i(map->size[0], 0);
-					glTexCoord2f(map->texMapSize[0], map->texMapSize[1]);
-					glVertex2i(map->size[0], map->size[1]);
-				glEnd();
-				if((activeDialog == 0) && !mouseInMenu)
-				{
-					glTranslatef((float)cellCursor[0], (float)cellCursor[1], 0);
-					glDisable(GL_DEPTH_TEST);
-					glDisable(GL_TEXTURE_2D);
-					glLineWidth(1);
-					glColor3f(1,1,0);
-					glBegin(GL_LINE_LOOP);
-						glVertex2i(0,1);
-						glVertex2i(0,0);
-						glVertex2i(1,0);
-						glVertex2i(1,1);
-					glEnd();
-				}
+	CVector2i res(800, 600);
+	ui::pushOrtho(ui::ANCHOR_LEFT); // bottom-left corner (ROBO-305)
+	glPushAttrib((GLbitfield)GL_ENABLE_BIT | (GLbitfield)GL_CURRENT_BIT);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glEnable(GL_TEXTURE_2D);
+	glDisable(GL_CULL_FACE);
+	glBindTexture(GL_TEXTURE_2D, map->texMap);
+	glPushMatrix();
+	float scalar = 128.0f / (float)max(map->size[0], map->size[1]);
+	glTranslatef(20, (float)res[1] - 20, 0);
+	glScalef(scalar, -scalar, scalar); // Invert the Y axis
+	glBegin(GL_QUADS);
+	glColor4f(1, 1, 1, .5f);
+	glTexCoord2f(0.0f, map->texMapSize[1]);
+	glVertex2i(0, map->size[1]);
+	glTexCoord2f(0.0f, 0.0f);
+	glVertex2i(0, 0);
+	glTexCoord2f(map->texMapSize[0], 0.0f);
+	glVertex2i(map->size[0], 0);
+	glTexCoord2f(map->texMapSize[0], map->texMapSize[1]);
+	glVertex2i(map->size[0], map->size[1]);
+	glEnd();
+	if ((activeDialog == 0) && !mouseInMenu)
+	{
+		glTranslatef((float)cellCursor[0], (float)cellCursor[1], 0);
+		glDisable(GL_DEPTH_TEST);
+		glDisable(GL_TEXTURE_2D);
+		glLineWidth(1);
+		glColor3f(1, 1, 0);
+		glBegin(GL_LINE_LOOP);
+		glVertex2i(0, 1);
+		glVertex2i(0, 0);
+		glVertex2i(1, 0);
+		glVertex2i(1, 1);
+		glEnd();
+	}
 			glPopMatrix();
 		glPopAttrib();
-	dkglPopOrtho();
+		ui::popOrtho();
 }
 
 void Editor2::renderSquare(const CControl * control, int distance, const CColor4f & color) const
@@ -581,17 +582,17 @@ void Editor2::renderSquare(const CControl * control, int distance, const CColor4
 
 void Editor2::renderSelection() const
 {
-	dkglPushOrtho(800, 600);
-		glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-			glDisable(GL_DEPTH_TEST);
-			glEnable(GL_BLEND);
-			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-			glLineWidth(2);
-			// Render selected menu buttons
-			if(frameFile->visible)
-			{
-				renderSquare(btn_file, 5, CColor4f(0.0f, 1.0f, 0.0f, 1.0f));
-			}
+	ui::pushOrtho(ui::ANCHOR_LEFT); // control positions carry their anchor
+	glPushAttrib((GLbitfield)GL_ENABLE_BIT | (GLbitfield)GL_CURRENT_BIT);
+	glDisable(GL_DEPTH_TEST);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glLineWidth(2);
+	// Render selected menu buttons
+	if (frameFile->visible)
+	{
+		renderSquare(btn_file, 5, CColor4f(0.0f, 1.0f, 0.0f, 1.0f));
+	}
 			if(frameTerrain->visible)
 			{
 				renderSquare(btn_terrain, 5, CColor4f(0.0f, 1.0f, 0.0f, 1.0f));
@@ -636,7 +637,7 @@ void Editor2::renderSelection() const
 				renderSquare(btn_misc, 5, CColor4f(0.0f, 1.0f, 0.0f, 1.0f));
 			}
 		glPopAttrib();
-	dkglPopOrtho();
+		ui::popOrtho();
 }
 
 bool Editor2::Open(CString mapName)

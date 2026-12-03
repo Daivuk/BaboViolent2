@@ -129,10 +129,10 @@ COption::COption(CControl * in_parent, CControl * in_alignTo)
 		lst_viewMode = new CControl(instance, CVector2i(10,10), CVector2i(300,90),"", this, "LISTBOX", label1, CONTROL_SNAP_RIGHT);
 		CControl * item = new CControl(lst_viewMode, CVector2i(10,10), CVector2i(150,20),"Standard", this, "LABEL");
 		item = new CControl(lst_viewMode, CVector2i(10,10), CVector2i(150,20),"Widescreen (Stretch)", this, "LABEL", item, CONTROL_SNAP_BOTTOM);
-		item = new CControl(lst_viewMode, CVector2i(10,10), CVector2i(150,20),"Widescreen (Bars)", this, "LABEL", item, CONTROL_SNAP_BOTTOM);
+		// "Widescreen (Bars)" is gone from the GUI: the interface keeps its proportions on every aspect (ROBO-305); the cvar keeps 2
 		if (gameVar.r_widescreen == 0) lst_viewMode->selectChild(0);
-		if (gameVar.r_widescreen == 1) lst_viewMode->selectChild(1);
-		if (gameVar.r_widescreen == 2) lst_viewMode->selectChild(2);
+		if (gameVar.r_widescreen >= 1)
+			lst_viewMode->selectChild(1); // Bars shows as Stretch
 
 		//--- Screen resolution
 		label1 = new CControl(instance, CVector2i(20,10), CVector2i(200,170),"Screen resolution:", this, "LABEL", label1, CONTROL_SNAP_BOTTOM);

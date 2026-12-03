@@ -130,3 +130,4 @@ What we do, in one or two sentences.
 | [ROBO-292](ROBO-292-map-pieces-seeded-by-local-content.md) | Map pieces are seeded by the cells around them, not the whole map | Accepted |
 | [ROBO-295](ROBO-295-baked-light-map-over-map-pieces.md) | Map lighting is a baked light map with a modulate 2x blend, only over the map pieces | Accepted |
 | [ROBO-296](ROBO-296-wall-top-props-from-the-map-seeds.md) | Wall-top props are flat sprites placed from the map seeds, runs along straight walls | Accepted |
+| [ROBO-305](ROBO-305-ui-grid-follows-the-aspect.md) | The interface grid is 600 units high and as wide as the screen's aspect | Accepted |
